@@ -1,46 +1,53 @@
 package cn.edu.whut.sept.zuul;
 
+import java.io.PrintStream;
 import java.util.Scanner;
 
+/** 从输入流读取一行，解析一个命令和至多一个参数。 */
 public class Parser
 {
-    private CommandWords commands;
-    private Scanner reader;
+    private final CommandWords commands;
+    private final Scanner reader;
+    private final PrintStream output;
 
-    public Parser()
+    /**
+     * 注入命令注册表和输入输出，便于独立测试。
+     * @param commands 游戏使用的同一命令注册表
+     * @param reader 由调用方管理生命周期的输入流
+     * @param output 提示符输出目标
+     */
+    public Parser(CommandWords commands, Scanner reader, PrintStream output)
     {
-        commands = new CommandWords();
-        reader = new Scanner(System.in);
+        this.commands = commands;
+        this.reader = reader;
+        this.output = output;
     }
 
+    /**
+     * 读取下一条命令，输入结束时正常停止读取。
+     * @return 解析的命令，输入流结束时返回 null
+     */
     public Command getCommand()
     {
-        String inputLine;
-        String word1 = null;
-        String word2 = null;
-
-        System.out.print("> ");
-
-        inputLine = reader.nextLine();
-
-        Scanner tokenizer = new Scanner(inputLine);
-        if(tokenizer.hasNext()) {
-            word1 = tokenizer.next();   
-            if(tokenizer.hasNext()) {
-                word2 = tokenizer.next();
-            }
-        }
-
-        if(commands.isCommand(word1)) {
-            return new Command(word1, word2);
-        }
-        else {
-            return new Command(null, word2);
-        }
+        output.print("> ");
+        return reader.hasNextLine() ? parse(reader.nextLine()) : null;
     }
 
-    public void showCommands()
+    /**
+     * 解析一行，拒绝空输入、未知名称和多余参数。
+     * @param line 待解析文本
+     * @return 命令对象，无效输入的命令名称为 null
+     */
+    public Command parse(String line)
     {
-        commands.showAll();
+        String trimmed = line.trim();
+        if (trimmed.isEmpty()) {
+            return new Command(null, null);
+        }
+        String[] words = trimmed.split("\\s+");
+        if (words.length > 2 || !commands.isCommand(words[0])) {
+            return new Command(null, null);
+        }
+        return new Command(words[0], words.length == 2 ? words[1] : null);
     }
 }

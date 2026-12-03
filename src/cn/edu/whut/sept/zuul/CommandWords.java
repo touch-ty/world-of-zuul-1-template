@@ -1,30 +1,56 @@
 package cn.edu.whut.sept.zuul;
 
+import java.io.PrintStream;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Objects;
+
+/** 统一保存命令名称及处理器，供解析、帮助和执行使用。 */
 public class CommandWords
 {
-    private static final String[] validCommands = {
-            "go", "quit", "help"
-    };
+    private final Map<String, CommandHandler> handlers = new LinkedHashMap<>();
 
-    public CommandWords()
+    /** 创建空的命令注册表。 */
+    public CommandWords() { }
+
+    /**
+     * 注册命令，新增命令无需修改分派逻辑。
+     * @param name 单个非空命令名称
+     * @param handler 命令处理器
+     * @throws IllegalArgumentException 名称为空或已注册
+     */
+    public void register(String name, CommandHandler handler)
     {
-        // nothing to do at the moment...
+        Objects.requireNonNull(name, "name");
+        Objects.requireNonNull(handler, "handler");
+        if (name.isBlank() || name.chars().anyMatch(Character::isWhitespace)) {
+            throw new IllegalArgumentException("Command must be one word");
+        }
+        if (handlers.putIfAbsent(name, handler) != null) {
+            throw new IllegalArgumentException("Duplicate command: " + name);
+        }
     }
 
-    public boolean isCommand(String aString)
-    {
-        for(int i = 0; i < validCommands.length; i++) {
-            if(validCommands[i].equals(aString))
-                return true;
-        }
-        return false;
-    }
+    /**
+     * 判断名称是否已注册。
+     * @param word 待查询名称，可以为 null
+     * @return 名称存在时返回 true
+     */
+    public boolean isCommand(String word) { return handlers.containsKey(word); }
 
-    public void showAll()
+    /**
+     * 取得命令处理器。
+     * @param word 待查询名称
+     * @return 对应处理器，不存在时返回 null
+     */
+    public CommandHandler getHandler(String word) { return handlers.get(word); }
+
+    /**
+     * 按注册顺序输出可用命令。
+     * @param output 输出目标
+     */
+    public void showAll(PrintStream output)
     {
-        for(String command: validCommands) {
-            System.out.print(command + "  ");
-        }
-        System.out.println();
+        output.println(String.join("  ", handlers.keySet()));
     }
 }

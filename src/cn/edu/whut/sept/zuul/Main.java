@@ -1,9 +1,16 @@
 package cn.edu.whut.sept.zuul;
 
-public class Main {
+/** 命令行程序入口。 */
+public final class Main
+{
+    private Main() { }
 
-    public static void main(String[] args) {
-        Game game = new Game();
-        game.play();
+    /**
+     * 启动游戏。
+     * @param args 命令行参数，当前不使用
+     */
+    public static void main(String[] args)
+    {
+        new Game().play();
     }
 }
