@@ -5,3 +5,7 @@
 # 忽略以下文件
 *.iml
 .DS_Store
+
+# Maven 构建产物及本地工具
+/target/
+/.tools/
