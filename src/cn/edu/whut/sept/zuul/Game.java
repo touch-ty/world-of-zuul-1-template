@@ -29,6 +29,7 @@ public class Game
         commands.register("go", this::goRoom);
         commands.register("help", this::printHelp);
         commands.register("quit", this::quit);
+        commands.register("look", this::look);
         parser = new Parser(commands, input, output);
     }
 
@@ -48,6 +49,12 @@ public class Game
         lab.setExit("north", outside);
         lab.setExit("east", office);
         office.setExit("west", lab);
+        outside.addItem(new Item("key", "a small brass key", 100));
+        outside.addItem(new Item("book", "a guide to the university", 2000));
+        theater.addItem(new Item("chalk", "a box of white chalk", 200));
+        pub.addItem(new Item("mug", "an empty ceramic mug", 500));
+        lab.addItem(new Item("laptop", "a laptop for programming", 4000));
+        office.addItem(new Item("printer", "a heavy office printer", 9000));
         currentRoom = outside;
     }
 
@@ -87,6 +94,7 @@ public class Game
     private boolean printHelp(Command command)
     {
         output.println("Explore the university. Use go <direction> to move.");
+        output.println("Use look to inspect the room and its items.");
         output.println("Your command words are:");
         commands.showAll(output);
         return false;
@@ -108,6 +116,21 @@ public class Game
             output.println("There is no door!");
         } else {
             currentRoom = nextRoom;
+            output.println(currentRoom.getLongDescription());
+        }
+        return false;
+    }
+
+    /**
+     * 查看当前位置、出口、物品和总重量，拒绝多余参数。
+     * @param command 无参数 look 命令
+     * @return false，继续游戏
+     */
+    private boolean look(Command command)
+    {
+        if (command.hasSecondWord()) {
+            output.println("Usage: look");
+        } else {
             output.println(currentRoom.getLongDescription());
         }
         return false;
