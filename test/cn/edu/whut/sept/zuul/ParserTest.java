@@ -6,7 +6,7 @@ import java.util.Scanner;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
-/** 覆盖解析边界和命令注册的联动。 */
+/** 检查无效输入和输入结束，并验证新注册的命令可以立即解析、显示和执行。 */
 class ParserTest
 {
     private final CommandWords commands = new CommandWords();

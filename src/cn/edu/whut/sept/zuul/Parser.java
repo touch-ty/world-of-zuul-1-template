@@ -24,7 +24,7 @@ public class Parser
     }
 
     /**
-     * 读取下一条命令，输入结束时正常停止读取。
+     * 读取一行并解析。输入结束时返回 {@code null}，空行则产生一条无效命令。
      * @return 解析的命令，输入流结束时返回 null
      */
     public Command getCommand()
@@ -34,7 +34,7 @@ public class Parser
     }
 
     /**
-     * 解析一行，拒绝空输入、未知名称和多余参数。
+     * 按空白字符分词，拒绝空行、未注册的名称和超过两个单词的输入。具体参数由命令处理方法检查。
      * @param line 待解析文本
      * @return 命令对象，无效输入的命令名称为 null
      */

@@ -3,7 +3,7 @@ package cn.edu.whut.sept.zuul;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
-/** 验证房间描述与有向出口。 */
+/** 检查有向出口、物品重名、只读快照和总重量的边界。 */
 class RoomTest
 {
     @Test

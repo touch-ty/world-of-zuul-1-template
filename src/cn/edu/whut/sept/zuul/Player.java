@@ -4,7 +4,7 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.Objects;
 
-/** 保存玩家的位置和走过的路线。每个玩家拥有独立的移动历史。 */
+/** 保存玩家姓名、当前位置和移动历史。历史按访问顺序记录，允许重复经过同一房间。 */
 public class Player
 {
     private final String name;
@@ -48,7 +48,7 @@ public class Player
     }
 
     /**
-     * 回到最近一次成功移动前的房间，不再次写入历史。
+     * 取出最近一次成功移动前的房间。返回时不记录离开的房间，避免在两地之间反复跳转。
      * @return 存在历史并完成返回时为 true
      */
     public boolean back()

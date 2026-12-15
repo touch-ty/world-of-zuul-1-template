@@ -14,7 +14,7 @@ public class CommandWords
     public CommandWords() { }
 
     /**
-     * 注册命令，新增命令无需修改分派逻辑。
+     * 将一个命令名绑定到处理方法。注册成功后，解析器和帮助列表都能识别该名称。
      * @param name 单个非空命令名称
      * @param handler 命令处理器
      * @throws IllegalArgumentException 名称为空或已注册

@@ -4,7 +4,7 @@ import java.io.PrintStream;
 import java.util.Scanner;
 
 /**
- * 初始化校园地图，通过命令注册表运行文字探险游戏。
+ * 创建校园地图和玩家，注册命令并运行交互循环。
  * 基于 Michael Kölling 和 David J. Barnes 的 World of Zuul 示例扩充。
  */
 public class Game
@@ -18,7 +18,7 @@ public class Game
     public Game() { this(new Scanner(System.in), System.out); }
 
     /**
-     * 创建可使用脚本输入进行测试的游戏。
+     * 使用指定的输入和输出运行游戏，便于重放一段命令并核对输出。
      * @param input 用户输入，由调用方管理生命周期
      * @param output 游戏输出
      */
@@ -73,7 +73,7 @@ public class Game
     }
 
     /**
-     * 通过注册表执行命令，无需增加 if 分支。
+     * 根据命令名查找处理方法。无法识别的命令只显示提示，游戏继续等待输入。
      * @param command 待执行命令
      * @return 需要退出时返回 true
      */
@@ -103,7 +103,7 @@ public class Game
     }
 
     /**
-     * 经指定出口移动，失败时保持当前位置。
+     * 尝试沿指定方向移动。方向缺失或没有对应出口时，位置和移动历史均不变。
      * @param command 包含方向的 go 命令
      * @return false，继续游戏
      */
@@ -141,7 +141,7 @@ public class Game
     }
 
     /**
-     * 逐层回到之前访问的房间。
+     * 沿来路返回一步，历史为空时提示玩家并留在原地。
      * @param command 无参数 back 命令
      * @return false，继续游戏
      */
@@ -157,7 +157,7 @@ public class Game
     }
 
     /**
-     * 为无参数命令统一校验参数。
+     * 检查只接受命令名的输入，发现多余参数时打印用法。
      * @param command 待检查命令
      * @return 有多余参数时输出提示并返回 true
      */

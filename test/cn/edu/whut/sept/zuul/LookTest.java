@@ -7,7 +7,7 @@ import java.util.Scanner;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
-/** 验证本阶段的 look 命令与房间物品展示。 */
+/** 检查 look 显示当前房间的物品与总重量，连续查看不改变位置或物品。 */
 class LookTest
 {
     private String play(String input)

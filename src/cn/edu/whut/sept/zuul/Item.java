@@ -2,7 +2,7 @@ package cn.edu.whut.sept.zuul;
 
 import java.util.Objects;
 
-/** 不可变物品，使用整数克保存重量。 */
+/** 保存物品的名称、描述和以克为单位的重量。物品创建后属性固定，所在位置单独管理。 */
 public final class Item
 {
     private final String name;
@@ -11,10 +11,11 @@ public final class Item
 
     /**
      * 创建物品。
-     * @param name 用于命令的单词名称，all 为保留字
+     * @param name 以小写英文字母开头，后续可含小写字母、数字、下划线和连字符，{@code all} 为保留字
      * @param description 物品描述
      * @param weight 非负重量，单位克
-     * @throws IllegalArgumentException 名称、描述或重量无效
+     * @throws NullPointerException 名称或描述为 {@code null}
+     * @throws IllegalArgumentException 名称不符合规则、描述为空白或重量为负数
      */
     public Item(String name, String description, int weight)
     {
@@ -31,7 +32,7 @@ public final class Item
         this.weight = weight;
     }
 
-    /** @return 命令使用的唯一名称 */
+    /** @return 物品名称，在同一房间内唯一 */
     public String getName() { return name; }
 
     /** @return 物品描述 */

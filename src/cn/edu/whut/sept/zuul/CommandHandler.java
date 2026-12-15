@@ -1,6 +1,6 @@
 package cn.edu.whut.sept.zuul;
 
-/** 可注册的命令行为，通过方法引用连接具体实现。 */
+/** 注册表中的命令处理接口。返回值告诉游戏循环是否应当退出。 */
 @FunctionalInterface
 public interface CommandHandler
 {

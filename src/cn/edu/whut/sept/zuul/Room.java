@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
-/** 地图节点，保存出口与房间物品，集合按加入顺序展示。 */
+/** 地图中的一个地点。出口按方向查找，物品按名称查找，两者都按加入顺序显示。 */
 public class Room
 {
     private final String description;
@@ -22,7 +22,7 @@ public class Room
     }
 
     /**
-     * 设置一个有向出口，反向出口需单独设置。
+     * 添加或更新一个方向的出口。需要双向通行时，还要在目标房间设置返回的出口。
      * @param direction 方向名称
      * @param neighbor 目标房间
      */
@@ -84,7 +84,7 @@ public class Room
      */
     public Item removeItem(String name) { return items.remove(name); }
 
-    /** @return 不可修改的物品快照 */
+    /** @return 按加入顺序排列的只读快照，之后增删房间物品不会改变此列表 */
     public List<Item> getItems() { return List.copyOf(items.values()); }
 
     /** @return 房间物品总重量，使用 long 防止多个物品累加溢出 */
@@ -106,5 +106,3 @@ public class Room
         return text.append("\nRoom total: ").append(getTotalWeight()).append(" g").toString();
     }
 }
-
-
