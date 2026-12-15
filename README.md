@@ -1,8 +1,8 @@
 # 软件工程实训任务一：代码规范与标注
 
-截至 2026-12-15，游戏已支持 `look` 查看房间物品和 `back` 逐步返回。依次输入 `go south`、`go east`、`back`、`back`，可以从校门外走到办公室，再经实验室返回校门外。
+截至 2026 年 12 月 15 日，我的校园探险项目新增了两条命令。`look` 可以查看房间物品，`back` 可以沿原路逐步返回。依次输入 `go south`、`go east`、`back`、`back`，可以从校门外走到办公室，再经实验室返回校门外。
 
-运行方式、类图与实现说明见 [阶段报告](REPORT.md)，真实开发记录见 [DEVELOPMENT.md](docs/DEVELOPMENT.md)，后续安排见 [PLAN.md](docs/PLAN.md)。
+我在[阶段报告](REPORT.md)中整理了运行方法、类图和设计思路。各次迭代的改动和测试结果见[开发记录](docs/DEVELOPMENT.md)，后续安排见[开发计划](docs/PLAN.md)。
 
 下文保留教师提供的任务说明。
 
