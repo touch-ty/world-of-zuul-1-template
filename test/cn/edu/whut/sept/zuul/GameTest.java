@@ -3,6 +3,7 @@ package cn.edu.whut.sept.zuul;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Scanner;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
@@ -53,5 +54,54 @@ class GameTest
     void emptyInputStreamExitsNormally()
     {
         assertTrue(play("").contains("Good bye."));
+    }
+
+    @Test
+    void repeatedBackRetracesTheRouteAndReportsEmptyHistory()
+    {
+        String output = play("go south\ngo east\nback\nback\nback\nquit\n");
+        assertEquals(List.of(
+                "> You are in a computing lab.",
+                "> You are in the computing admin office.",
+                "> You are in a computing lab.",
+                "> You are outside the main entrance of the university.",
+                "> There is no previous room.",
+                "> Thank you for playing. Good bye."),
+                output.lines().filter(line -> line.startsWith("> ")).toList());
+    }
+
+    @Test
+    void invalidCommandsAndLookLeaveTheNextBackIntact()
+    {
+        String output = play("go south\ngo\ngo south\nback now\nlook\nback\nback\nquit\n");
+        assertEquals(List.of(
+                "> You are in a computing lab.",
+                "> Go where?",
+                "> There is no door!",
+                "> Usage: back",
+                "> You are in a computing lab.",
+                "> You are outside the main entrance of the university.",
+                "> There is no previous room.",
+                "> Thank you for playing. Good bye."),
+                output.lines().filter(line -> line.startsWith("> ")).toList());
+    }
+
+    @Test
+    void backShowsTheDestinationExitsAndItems()
+    {
+        String output = play("go south\ngo east\nback\nquit\n");
+        String afterBack = output.substring(output.lastIndexOf("> You are "));
+        assertTrue(afterBack.contains("Exits: north east"));
+        assertTrue(afterBack.contains("laptop (4000 g)"));
+        assertTrue(afterBack.contains("Room total: 4000 g"));
+        assertFalse(afterBack.contains("printer"));
+    }
+
+    @Test
+    void helpListsBackAndExplainsHowToRetraceTheRoute()
+    {
+        String output = play("help\nquit\n");
+        assertTrue(output.contains("look  back"));
+        assertTrue(output.contains("Use back to return one step."));
     }
 }

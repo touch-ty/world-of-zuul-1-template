@@ -2,7 +2,7 @@
 
 个人仓库：[touch-ty/world-of-zuul-1-template](https://github.com/touch-ty/world-of-zuul-1-template)。
 
-本报告截至 2026 年 12 月 10 日，说明命令结构改进与第一个功能扩充的实际实现。12 月 3 日已由 Codex 协助生成扩充预研草稿，本阶段从草稿中整理房间物品与 `look` 功能并验证。代码、测试与技术说明由 Codex 协助，学生个人运行记录、工时和学习总结尚待本人补充。
+截至 2026 年 12 月 15 日，已完成命令分派改进、房间物品展示和连续返回。Codex 在 12 月 3 日协助生成了扩充草稿，随后协助整理代码、测试和技术说明。房间物品与 `look` 于 12 月 10 日验证，移动历史与 `back` 于 12 月 15 日验证。个人运行记录、工时和学习总结待本人补充。
 
 ## 原始工程结构
 
@@ -23,7 +23,7 @@ classDiagram
 
 ## 当前结构与设计
 
-`CommandWords` 用 `LinkedHashMap<String, CommandHandler>` 注册命令，保持帮助信息顺序。`Parser`、帮助显示、执行分派共用注册表。`Game` 通过方法引用注册 `go`、`help`、`quit` 和 `look`。
+`CommandWords` 用 `LinkedHashMap<String, CommandHandler>` 注册命令，保持帮助信息顺序。`Parser`、帮助显示、执行分派共用注册表。`Game` 通过方法引用注册 `go`、`help`、`quit`、`look` 和 `back`。
 
 ```mermaid
 classDiagram
@@ -34,7 +34,16 @@ classDiagram
     Parser ..> Command : 生成
     CommandWords --> CommandHandler : 保存处理器
     CommandHandler ..> Command : 执行参数
-    Game --> Room : currentRoom
+    Game --> Player : player
+    Game ..> Room : 创建地图
+    Player --> "1" Room : currentRoom
+    Player --> "0..*" Room : history
+    class Player {
+        -String name
+        +getCurrentRoom() Room
+        +move(String) boolean
+        +back() boolean
+    }
     Room --> Room : exits
     Room "1" o-- "0..*" Item : items
     class CommandHandler {
@@ -73,6 +82,27 @@ classDiagram
 | 计算机实验室 | laptop | 4000 g |
 | 管理办公室 | printer | 9000 g |
 
+## 连续返回与移动历史
+
+原来的 `Game` 只记得当前位置。玩家从不同方向进入同一房间时，仅靠该房间的出口无法确定来路。现在由 `Player` 保存当前位置和每次成功移动前所在的房间。每个玩家有自己的历史，地图中的房间可以共享。
+
+`go` 先查找出口。找到出口后，`Player.move` 把原房间压入栈中，再更新位置。`back` 取出栈顶房间作为当前位置。返回这一步不会再写入历史，否则玩家会在两个房间之间来回跳转。历史保存房间引用，因此即使没有反向出口也能返回。每次压栈和出栈的均摊时间为 O(1)，空间随尚未回退的步数增长。
+
+下面的路线可以在游戏中逐行输入。历史一栏从左到右按访问先后排列，最右边是下次返回的目的地。
+
+| 输入 | 当前位置 | 移动历史 | 结果 |
+| --- | --- | --- | --- |
+| `go south` | 实验室 | 校门外 | 显示 laptop |
+| `go east` | 办公室 | 校门外、实验室 | 显示 printer |
+| `back` | 实验室 | 校门外 | 再次显示 laptop |
+| `go west` | 实验室 | 校门外 | 没有这个出口 |
+| `back now` | 实验室 | 校门外 | 提示 `Usage: back` |
+| `look` | 实验室 | 校门外 | 仍能看到 laptop 和 4000 g |
+| `back` | 校门外 | 空 | 显示 key 和 book |
+| `back` | 校门外 | 空 | 提示 `There is no previous room.`，可以继续游戏 |
+
+如果通过 `go south`、`go north` 绕回校门外，历史中仍有两步。此时执行 `back` 会回到实验室。只有栈为空时才无法返回。
+
 ## 验证方法
 
 在项目根目录编译并运行，要求 JDK 17 或更高版本：
@@ -88,22 +118,24 @@ java -cp out cn.edu.whut.sept.zuul.Main
 Maven 测试与打包命令如下：
 
 ```shell
-mvn -B -ntp -Djacoco.skip=true clean verify
+mvn -B -ntp clean verify
+java -jar target/world-of-zuul-1.0.0.jar
 ```
 
-当前 Windows 中文路径存在 JaCoCo 输出路径问题，本阶段暂时跳过覆盖率采集，仅验证编译、JUnit 测试和打包，不宣称覆盖率达标。覆盖率问题保留到验证阶段处理。
+12 月 15 日在 Windows 的纯英文临时路径中构建本阶段版本，Maven 3.9.9 使用 JDK 24.0.2，编译目标为 Java 17。共 43 项测试全部通过，Javadoc 严格检查通过。可执行 JAR 按上表路线运行成功。详细操作见 [开发记录](docs/DEVELOPMENT.md)。
 
-2026-12-10 在独立阶段目录中执行上述 Maven 命令，32 项测试通过，无失败、错误或跳过，可执行 JAR 打包成功。Javadoc 的 `-Werror` 检查通过，打包后的交互流程也已运行验证。详细操作见 [开发记录](docs/DEVELOPMENT.md)。
+JaCoCo 的 JUnit 报告记录行覆盖率 98.21%（165/168），分支覆盖率 100%（60/60）。未覆盖的三行位于 `Main.main` 和 `Game` 无参构造方法，另行运行 JAR 的结果未计入覆盖率。执行构建后可打开 `target/site/jacoco/index.html` 查看详情。此前 Windows 中文路径下未生成预期数据文件的问题仍待处理。
 
 | 测试类 | 用例数 | 验证内容 |
 | --- | --- | --- |
 | CommandTest | 2 | 命令值对象 |
 | ParserTest | 6 | 分词、输入结束和注册表扩展 |
-| GameTest | 5 | 原有移动、帮助、退出及无效输入 |
+| GameTest | 9 | 移动、帮助、退出、无效输入、连续返回和房间展示 |
+| PlayerTest | 7 | 单向出口、岔路、重复经过起点、移动失败、历史隔离与初始状态 |
 | ItemTest | 7 | 名称、描述、重量边界 |
 | RoomTest | 7 | 出口、多个物品、重名保护、快照及重量溢出 |
 | LookTest | 5 | 当前房间、连续查看、多余参数及帮助列表 |
 
 ## 后续工作
 
-连续 `back`、玩家背包和负重功能目前有 12 月 3 日的本地预研草稿，尚未作为本阶段成果提交。后续按开发计划继续复核、调整和验证。学生个人耗时、需求取舍与学习总结应依据本人实际活动补充。
+下一阶段将复核背包和负重草稿，验证 `take`、`drop`、`drop all` 与 `items`，重点检查移动和返回后物品的位置与总重量。学生个人耗时、需求取舍与学习总结应依据本人实际活动补充。

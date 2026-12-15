@@ -12,7 +12,7 @@ public class Game
     private final CommandWords commands = new CommandWords();
     private final Parser parser;
     private final PrintStream output;
-    private Room currentRoom;
+    private final Player player;
 
     /** 创建使用标准输入输出的游戏。 */
     public Game() { this(new Scanner(System.in), System.out); }
@@ -25,16 +25,17 @@ public class Game
     public Game(Scanner input, PrintStream output)
     {
         this.output = output;
-        createRooms();
+        player = new Player("Explorer", createRooms());
         commands.register("go", this::goRoom);
         commands.register("help", this::printHelp);
         commands.register("quit", this::quit);
         commands.register("look", this::look);
+        commands.register("back", this::back);
         parser = new Parser(commands, input, output);
     }
 
-    /** 创建原有的五个房间，保持出口关系。 */
-    private void createRooms()
+    /** @return 创建原有五个房间、出口及初始物品后的起点 */
+    private Room createRooms()
     {
         Room outside = new Room("outside the main entrance of the university");
         Room theater = new Room("in a lecture theater");
@@ -55,7 +56,7 @@ public class Game
         pub.addItem(new Item("mug", "an empty ceramic mug", 500));
         lab.addItem(new Item("laptop", "a laptop for programming", 4000));
         office.addItem(new Item("printer", "a heavy office printer", 9000));
-        currentRoom = outside;
+        return outside;
     }
 
     /** 运行主循环，直到 quit 或输入流结束。 */
@@ -63,7 +64,7 @@ public class Game
     {
         output.println("Welcome to the World of Zuul!");
         output.println("Type 'help' if you need help.");
-        output.println(currentRoom.getLongDescription());
+        describeRoom();
         Command command;
         while ((command = parser.getCommand()) != null) {
             if (processCommand(command)) { break; }
@@ -95,6 +96,7 @@ public class Game
     {
         output.println("Explore the university. Use go <direction> to move.");
         output.println("Use look to inspect the room and its items.");
+        output.println("Use back to return one step. Repeat to retrace your route.");
         output.println("Your command words are:");
         commands.showAll(output);
         return false;
@@ -111,27 +113,59 @@ public class Game
             output.println("Go where?");
             return false;
         }
-        Room nextRoom = currentRoom.getExit(command.getSecondWord());
-        if (nextRoom == null) {
+        if (!player.move(command.getSecondWord())) {
             output.println("There is no door!");
         } else {
-            currentRoom = nextRoom;
-            output.println(currentRoom.getLongDescription());
+            describeRoom();
         }
         return false;
     }
 
+    /** 首次进入、移动、返回和查看时显示同一份房间信息。 */
+    private void describeRoom()
+    {
+        output.println(player.getCurrentRoom().getLongDescription());
+    }
+
     /**
-     * 查看当前位置、出口、物品和总重量，拒绝多余参数。
+     * 查看当前位置和房间物品。
      * @param command 无参数 look 命令
      * @return false，继续游戏
      */
     private boolean look(Command command)
     {
-        if (command.hasSecondWord()) {
-            output.println("Usage: look");
+        if (!rejectArgument(command)) {
+            describeRoom();
+        }
+        return false;
+    }
+
+    /**
+     * 逐层回到之前访问的房间。
+     * @param command 无参数 back 命令
+     * @return false，继续游戏
+     */
+    private boolean back(Command command)
+    {
+        if (rejectArgument(command)) { return false; }
+        if (player.back()) {
+            describeRoom();
         } else {
-            output.println(currentRoom.getLongDescription());
+            output.println("There is no previous room.");
+        }
+        return false;
+    }
+
+    /**
+     * 为无参数命令统一校验参数。
+     * @param command 待检查命令
+     * @return 有多余参数时输出提示并返回 true
+     */
+    private boolean rejectArgument(Command command)
+    {
+        if (command.hasSecondWord()) {
+            output.println("Usage: " + command.getCommandWord());
+            return true;
         }
         return false;
     }
