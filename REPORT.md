@@ -1,10 +1,10 @@
 # World of Zuul 校园文字探险设计与测试报告
 
-软件工程实践一 · 2026 年 12 月 15 日 · [项目仓库](https://github.com/touch-ty/world-of-zuul-1-template)
+软件工程实践一 · 2026 年 12 月 16 日 · [项目仓库](https://github.com/touch-ty/world-of-zuul-1-template)
 
 原版游戏允许玩家在五个地点间移动。走进实验室后，玩家能看到出口，却不知道房间里有什么。想沿原路返回，还得记住来时走过的每个方向。这两个场景分别对应本次扩充的 `look` 和 `back`。
 
-原来的命令名称和处理逻辑分别维护，新增命令时容易漏改。统一注册方式后，解析器、帮助列表和游戏循环可以共用一份命令定义。当前版本保留原地图，新增六件物品，支持逐步返回，43 项 JUnit 测试全部通过。背包与负重限制列入下一次迭代。
+玩家还能用 `take` 把物品带走，用 `items` 比较房间与背包的清单。拾取物品会改变它的位置，沿原路返回只改变玩家的位置。为了验证两者互不干扰，交互测试把拾取、查看、移动和返回串成一条路线。当前版本共有 57 项 JUnit 测试，全部通过。
 
 ## 原始工程结构
 
@@ -29,7 +29,7 @@ classDiagram
 
 ## 当前结构与设计
 
-`Game` 仍然负责创建地图和组织交互。命令注册与查找交给 `CommandWords`，房间内容由 `Room` 管理，位置和来路由 `Player` 管理。这样可以在不启动交互循环的情况下，直接测试移动、返回和物品查询。
+`Game` 负责创建地图和组织交互。`CommandWords` 管理命令的注册与查找，`Room` 管理出口和房间物品，`Player` 保存位置、来路和背包。这样可以在不启动交互循环的情况下，直接测试移动、返回和物品转移。
 
 ```mermaid
 classDiagram
@@ -44,14 +44,20 @@ classDiagram
     Game ..> Room : 创建地图
     Player --> "1" Room : currentRoom
     Player --> "0..*" Room : history
+    Player "0..1" o-- "0..*" Item : inventory
     class Player {
         -String name
+        -int maxWeight
         +getCurrentRoom() Room
         +move(String) boolean
         +back() boolean
+        +take(String) TakeResult
+        +getItems() List
+        +getCurrentWeight() int
+        +getMaxWeight() int
     }
     Room --> Room : exits
-    Room "1" o-- "0..*" Item : items
+    Room "0..1" o-- "0..*" Item : items
     class CommandHandler {
         <<interface>>
         +execute(Command) boolean
@@ -64,6 +70,8 @@ classDiagram
     }
     class Room {
         +addItem(Item) boolean
+        +getItem(String) Item
+        +removeItem(String) Item
         +getItems() List
         +getTotalWeight() long
         +getLongDescription() String
@@ -77,13 +85,13 @@ classDiagram
 以新增的两条命令为例，[Game 的构造方法](src/cn/edu/whut/sept/zuul/Game.java)通过方法引用完成注册。
 
 ```java
-commands.register("look", this::look);
-commands.register("back", this::back);
+commands.register("take", this::take);
+commands.register("items", this::items);
 ```
 
 解析器检查名称，`Game.processCommand()` 按名称取出处理器并执行。处理方法返回 `true` 表示结束游戏，返回 `false` 表示继续读取命令。新增命令只需实现处理方法并注册，无需扩展分派逻辑。
 
-目前的五条命令都可以直接复用 `Game` 的方法，没必要为每个命令各建一个类。若以后某条命令需要独立保存状态，也可以让单独的类实现 `CommandHandler`，沿用同一套注册方式。
+目前的七条命令都可以直接复用 `Game` 的方法。若以后某条命令需要独立保存状态，也可以让单独的类实现 `CommandHandler`，沿用同一套注册方式。
 
 ### 输入错误与退出
 
@@ -93,7 +101,8 @@ commands.register("back", this::back);
 | --- | --- | --- |
 | 空行、未知名称、`go south extra` | 提示无法识别命令 | 不移动，继续读取 |
 | `go` | 提示 `Go where?` | 等待下一条命令 |
-| `look now` 或 `back now` | 显示对应命令的用法 | 不改变位置和历史 |
+| `look now`、`back now`、`items now` 或 `help now` | 显示对应命令的用法 | 不改变位置、历史和物品 |
+| `take` | 提示 `Take what?` | 不改变房间和背包 |
 | `quit now` | 提示 `Quit what?` | 继续游戏 |
 | `quit` 或输入流结束 | 结束循环并输出告别语 | 正常退出 |
 
@@ -144,6 +153,21 @@ Room total: 4000 g
 
 回到校门外不一定表示历史已空。例如，从起点先执行 `go south`，再执行 `go north`，玩家虽然回到了校门外，历史中仍有两步。这时执行 `back` 应回到实验室。[PlayerTest](test/cn/edu/whut/sept/zuul/PlayerTest.java) 同时验证了绕回起点、经过单向出口和回退后改走岔路的情况。
 
+## 物品拾取与负重限制
+
+玩家在校门外拾取钥匙后，即使走进实验室再返回，钥匙也应留在背包里。因此，移动历史只保存所经过的房间。背包由 `Player` 单独管理，按拾取顺序列出物品。`items` 先打印当前房间的物品和总重，再打印背包的物品、总重和负重上限。
+
+`Player.take` 先在当前房间查找物品，再检查背包是否已有同名物品、剩余容量是否足够。只有三项检查都通过，才把同一个 `Item` 实例移入背包。失败时返回具体原因，由 `Game` 显示提示。
+
+背包默认上限为 10000 g。用“物品重量大于剩余容量”判断超重，可以避免两个大整数相加溢出。背包总重从现有物品计算，查询需要遍历背包，但省去了每次转移时同步维护重量计数的步骤。
+
+| 场景 | 验证结果 |
+| --- | --- |
+| 持有 2000 g 的指南，再拾取 9000 g 的打印机 | 游戏提示超重，打印机留在办公室，背包仍为 2000 g |
+| 恰好装满 10000 g 后再拾取物品 | 拒绝 1 g 的物品，允许 0 g 的物品 |
+| 背包已有 100 g 的钥匙，另一个房间也有名为 `key` 的 200 g 物品 | 拒绝拾取，两件物品的位置、实例和重量都不变 |
+| 两名玩家共用起点，第一人取走钥匙后离开再返回 | 第二人无法再次拾取，钥匙只在第一人的背包里 |
+
 ## 验证方法与结果
 
 运行环境为 Windows、JDK 24.0.2、Maven 3.9.9，编译目标为 Java 17。项目根目录下执行以下命令可运行测试、生成覆盖率报告并启动游戏。
@@ -159,18 +183,18 @@ java -jar target/world-of-zuul-1.0.0.jar
 | --- | --- | --- |
 | CommandTest | 2 | 命令值对象 |
 | ParserTest | 6 | 分词、输入结束和注册表扩展 |
-| GameTest | 9 | 移动、帮助、退出、无效输入、连续返回和房间展示 |
-| PlayerTest | 7 | 单向出口、岔路、重复经过起点、移动失败、历史隔离与初始状态 |
+| GameTest | 14 | 移动、帮助、退出、无效输入、连续返回、拾取提示和两份清单 |
+| PlayerTest | 16 | 移动历史、背包隔离、物品转移、只读快照、同名冲突和负重边界 |
 | ItemTest | 7 | 名称、描述、重量边界 |
 | RoomTest | 7 | 出口、多个物品、重名保护、快照及重量溢出 |
 | LookTest | 5 | 当前房间、连续查看、多余参数及帮助列表 |
 
-12 月 15 日，43 项测试全部通过，无失败、错误或跳过。Javadoc 通过 `-Werror` 检查，打包后的 JAR 也走完了上述返回路线。
+12 月 16 日，57 项测试全部通过，无失败、错误或跳过。Javadoc 通过 `-private -Werror` 检查。运行打包后的 JAR 时，带着指南前往办公室，尝试拾取打印机，再连续返回两次。三次查询的背包重量均为 2000 g。
 
-JaCoCo 记录的行覆盖率为 98.21%（165/168），分支覆盖率为 100%（60/60）。未覆盖的三行位于 `Main.main` 和 `Game` 无参构造方法。JUnit 使用可传入输入输出的构造方法，单独启动 JAR 的过程未计入这份报告。
+JaCoCo 记录的行覆盖率为 98.14%（211/215），分支覆盖率为 97.59%（81/83）。`Player` 的行和分支覆盖率均为 100%。正式地图中没有同名物品，玩家测试用两个房间验证了重名保护，交互测试尚未触发对应的提示。JUnit 使用带输入输出参数的构造方法，单独启动 JAR 的过程未计入覆盖率。
 
 本次在纯英文路径下生成了 `target/site/jacoco/index.html`。此前在 Windows 中文路径下未获得预期的数据文件，换目录只能暂时绕开问题。各版本的验证过程和差异见[开发记录](docs/DEVELOPMENT.md)。
 
 ## 后续工作
 
-下一次迭代计划加入背包、拾取、丢弃和负重限制。验收时将同时核对物品的位置和两个容器的总重量。例如，在校门外拾取 100 g 的钥匙后，房间总重应从 2100 g 降至 2000 g，背包应增加 100 g。若在实验室丢下钥匙后返回校门外，钥匙应留在实验室。超重、重名等失败情形的验收条件见[开发计划](docs/PLAN.md)。
+下一次迭代将加入 `drop` 和 `drop all`。在实验室放下钥匙再返回校门外，钥匙应留在实验室。批量放下物品时，只要其中一件与房间物品重名，整次操作就应取消。各步预期重量见[开发计划](docs/PLAN.md)。

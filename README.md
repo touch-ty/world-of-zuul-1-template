@@ -2,7 +2,7 @@
 
 World of Zuul 是一款用 Java 17 编写的命令行文字探险游戏。玩家从校门外出发，在五个地点之间自由探索。每次进入房间，终端都会列出出口、物品描述和重量。
 
-起点放着一把铜钥匙和一本校园指南。向东是阶梯教室，向西是校园酒吧，向南则通往计算机实验室。途中可以用 `look` 再看一眼周围的物品，也可以连续输入 `back` 沿原路返回。
+起点放着一把铜钥匙和一本校园指南。输入 `take book` 就能带上指南。背包最多装 10000 g，途中可以用 `items` 查看还带得动哪些东西。连续输入 `back` 会沿原路返回，已经拾取的物品仍在背包里。
 
 [设计与测试报告](REPORT.md) · [开发记录](docs/DEVELOPMENT.md) · [开发计划](docs/PLAN.md) · [课程任务](docs/ASSIGNMENT.md)
 
@@ -29,19 +29,22 @@ java -cp out cn.edu.whut.sept.zuul.Main
 
 ## 第一次探索
 
-看到 `>` 后逐行输入命令。试着找到校园里最重的物品，再回到起点。
+看到 `>` 后逐行输入命令。先带上校园指南，再去办公室试着拿起打印机。
 
 ```text
-look
+take book
+items
 go south
 go east
-look
+take printer
+items
 back
 back
+items
 quit
 ```
 
-校门外两件物品合计 2100 g，实验室的笔记本电脑重 4000 g，办公室的打印机重 9000 g。第一次返回时应重新看到笔记本电脑，第二次返回时应看到钥匙和指南。
+指南重 2000 g，背包只剩 8000 g 的容量。打印机重 9000 g，所以 `take printer` 会提示超重。紧接着输入 `items`，可以看到打印机仍在办公室。两次返回后，校门外只剩 100 g 的铜钥匙，指南还在背包里。
 
 ## 命令与地图
 
@@ -51,6 +54,8 @@ quit
 | `go <方向>` | 按指定方向移动，例如 `go south`。可用方向见当前房间的 `Exits` 一行。 |
 | `look` | 再次查看位置、出口、每件物品和总重量。 |
 | `back` | 回到上次成功移动前的位置。可以连续使用，走错方向不会改变返回路线。 |
+| `take <物品名>` | 拾取当前房间的物品，例如 `take key`。超重或背包中已有同名物品时，物品留在原处。 |
+| `items` | 分别列出房间和背包里的物品及总重量，显示背包负重上限。 |
 | `quit` | 结束游戏。 |
 
 地图上方为北。方向用小写英文输入，分别是 `north`（北）、`south`（南）、`east`（东）和 `west`（西）。
@@ -65,8 +70,8 @@ Campus pub ─── Main entrance ─── Lecture theater
 
 ## 开发与测试
 
-- [游戏入口](src/cn/edu/whut/sept/zuul/Main.java)启动命令循环。[Game](src/cn/edu/whut/sept/zuul/Game.java) 注册命令，[Room](src/cn/edu/whut/sept/zuul/Room.java) 管理出口和物品，[Player](src/cn/edu/whut/sept/zuul/Player.java) 保存位置和移动历史。
+- [游戏入口](src/cn/edu/whut/sept/zuul/Main.java)启动命令循环。[Game](src/cn/edu/whut/sept/zuul/Game.java) 注册命令，[Room](src/cn/edu/whut/sept/zuul/Room.java) 管理出口和物品，[Player](src/cn/edu/whut/sept/zuul/Player.java) 保存位置、移动历史和背包。
 - 运行 `mvn test` 执行[单元测试和交互测试](test/cn/edu/whut/sept/zuul)。执行 `mvn clean verify` 后可在 `target/site/jacoco/index.html` 查看覆盖率。Windows 中文路径下若未生成报告，参见[构建与覆盖率](docs/DEVELOPMENT.md#构建与覆盖率)。
-- [下一次迭代](docs/PLAN.md)计划加入背包，支持拾取和丢弃物品，并限制携带物品的总重量。
+- [下一次迭代](docs/PLAN.md)将支持放下单件或全部物品，并检查房间里有同名物品时能否保留原来的两份清单。
 
 项目基于 [World of Zuul 课程模板](https://github.com/wutaise/world-of-zuul-1-template) 扩展，保留了原有五个地点及其出口。
