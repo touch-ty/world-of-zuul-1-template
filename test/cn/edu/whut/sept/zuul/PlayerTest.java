@@ -2,9 +2,10 @@ package cn.edu.whut.sept.zuul;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import static cn.edu.whut.sept.zuul.Player.TakeResult.*;
 import static org.junit.jupiter.api.Assertions.*;
 
-/** 在有单向出口和岔路的地图上验证移动历史。 */
+/** 验证移动历史与物品转移。 */
 class PlayerTest
 {
     private final Room start = new Room("start");
@@ -104,5 +105,112 @@ class PlayerTest
         assertThrows(IllegalArgumentException.class, () -> new Player("  ", start));
         assertThrows(NullPointerException.class, () -> new Player(null, start));
         assertThrows(NullPointerException.class, () -> new Player("Explorer", null));
+    }
+
+    @Test
+    void startsAtRequestedRoomWithEmptyInventory()
+    {
+        assertEquals("Explorer", player.getName());
+        assertSame(start, player.getCurrentRoom());
+        assertEquals(10000, player.getMaxWeight());
+        assertEquals(0, player.getCurrentWeight());
+        assertTrue(player.getInventoryString().contains("none"));
+    }
+
+    @Test
+    void pickedUpItemFollowsOnlyItsOwnerWhenMovingAndReturning()
+    {
+        Player other = new Player("Visitor", start);
+        Item key = new Item("key", "brass key", 100);
+        start.addItem(key);
+        assertEquals(TAKEN, player.take("key"));
+        assertEquals(NOT_FOUND, other.take("key"));
+        assertTrue(other.getItems().isEmpty());
+        assertTrue(player.move("south"));
+        assertSame(key, player.getItems().get(0));
+        assertNull(lab.getItem("key"));
+        assertTrue(player.back());
+        assertSame(start, player.getCurrentRoom());
+        assertNull(start.getItem("key"));
+        assertSame(key, player.getItems().get(0));
+        assertEquals(100, player.getCurrentWeight());
+    }
+
+    @Test
+    void acceptsExactlyCapacityAndRejectsOneMoreGram()
+    {
+        Item heavy = new Item("heavy", "exact capacity", 10000);
+        Item extra = new Item("extra", "one gram", 1);
+        start.addItem(heavy);
+        start.addItem(extra);
+        assertEquals(TAKEN, player.take("heavy"));
+        assertEquals(TOO_HEAVY, player.take("extra"));
+        assertSame(extra, start.getItem("extra"));
+        assertEquals(10000, player.getCurrentWeight());
+        assertEquals(1, player.getItems().size());
+    }
+
+    @Test
+    void missingItemLeavesRoomAndBackpackUnchanged()
+    {
+        assertEquals(NOT_FOUND, player.take("missing"));
+        assertTrue(player.getItems().isEmpty());
+        assertTrue(start.getItems().isEmpty());
+    }
+
+    @Test
+    void takingSameNamedItemInAnotherRoomDoesNotReplaceInventory()
+    {
+        Item first = new Item("key", "first", 100);
+        Item second = new Item("key", "second", 200);
+        start.addItem(first);
+        lab.addItem(second);
+        player.take("key");
+        player.move("south");
+        assertEquals(DUPLICATE, player.take("key"));
+        assertSame(first, player.getItems().get(0));
+        assertSame(second, lab.getItem("key"));
+        assertEquals(100, player.getCurrentWeight());
+        assertEquals(200, lab.getTotalWeight());
+    }
+
+    @Test
+    void inventoryCannotBeChangedThroughSnapshot()
+    {
+        Item key = new Item("key", "key", 100);
+        start.addItem(key);
+        var before = player.getItems();
+        assertEquals(TAKEN, player.take("key"));
+        assertTrue(before.isEmpty());
+        assertThrows(UnsupportedOperationException.class, () -> player.getItems().clear());
+        assertSame(key, player.getItems().get(0));
+    }
+
+    @Test
+    void capacityCheckAvoidsIntegerOverflow()
+    {
+        Player large = new Player("Explorer", start, Integer.MAX_VALUE);
+        start.addItem(new Item("heavy", "heavy", Integer.MAX_VALUE));
+        start.addItem(new Item("extra", "extra", 1));
+        assertEquals(TAKEN, large.take("heavy"));
+        assertEquals(TOO_HEAVY, large.take("extra"));
+        assertEquals(Integer.MAX_VALUE, large.getCurrentWeight());
+    }
+
+    @Test
+    void allowsZeroWeightItemAtFullCapacity()
+    {
+        start.addItem(new Item("heavy", "heavy", 10000));
+        start.addItem(new Item("note", "note", 0));
+        assertEquals(TAKEN, player.take("heavy"));
+        assertEquals(TAKEN, player.take("note"));
+        assertEquals(2, player.getItems().size());
+    }
+
+    @Test
+    void rejectsInvalidPlayerConfiguration()
+    {
+        assertThrows(IllegalArgumentException.class, () -> new Player("", start, 10));
+        assertThrows(IllegalArgumentException.class, () -> new Player("Explorer", start, 0));
     }
 }

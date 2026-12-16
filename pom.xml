@@ -7,7 +7,7 @@
     <artifactId>world-of-zuul</artifactId>
     <version>1.0.0</version>
     <name>World of Zuul · 校园文字探险</name>
-    <description>Java 17 命令行探险游戏，支持在校园地图中移动、查看房间物品和重量、沿原路逐步返回。</description>
+    <description>Java 17 校园文字探险游戏，支持查看房间、沿原路返回、拾取物品和查询背包负重。</description>
     <properties>
         <maven.compiler.release>17</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>

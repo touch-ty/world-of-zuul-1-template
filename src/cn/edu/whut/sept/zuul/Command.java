@@ -3,7 +3,9 @@ package cn.edu.whut.sept.zuul;
 /** 保存命令名称和至多一个参数，不负责执行。 */
 public class Command
 {
+    /** 解析出的命令名。 */
     private final String commandWord;
+    /** 命令的可选参数，例如方向或物品名称。 */
     private final String secondWord;
 
     /**

@@ -6,8 +6,11 @@ import java.util.Scanner;
 /** 从输入流读取一行，解析一个命令和至多一个参数。 */
 public class Parser
 {
+    /** 与游戏共用的命令表，包含运行时注册的命令。 */
     private final CommandWords commands;
+    /** 调用方提供的输入流，按行读取。 */
     private final Scanner reader;
+    /** 写入命令提示符的输出流。 */
     private final PrintStream output;
 
     /**

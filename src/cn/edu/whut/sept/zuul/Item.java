@@ -5,8 +5,11 @@ import java.util.Objects;
 /** 保存物品的名称、描述和以克为单位的重量。物品创建后属性固定，所在位置单独管理。 */
 public final class Item
 {
+    /** 命令中使用的单词，在同一房间或背包内唯一。 */
     private final String name;
+    /** 列出物品时显示的说明。 */
     private final String description;
+    /** 物品重量，单位为克，可以为零。 */
     private final int weight;
 
     /**

@@ -104,4 +104,69 @@ class GameTest
         assertTrue(output.contains("look  back"));
         assertTrue(output.contains("Use back to return one step."));
     }
+
+    @Test
+    void itemsShowsTheRoomAndBackpackSeparatelyAfterMovingAndReturning()
+    {
+        String output = play("take key\nitems\ngo south\nitems\nback\nitems\nquit\n");
+        assertTrue(output.contains("Taken: key"));
+        assertEquals(List.of(
+                "Room total: 2100 g",
+                "Room total: 2000 g", "Carried total: 100 / 10000 g",
+                "Room total: 4000 g",
+                "Room total: 4000 g", "Carried total: 100 / 10000 g",
+                "Room total: 2000 g",
+                "Room total: 2000 g", "Carried total: 100 / 10000 g"),
+                output.lines().filter(line -> line.contains(" total: ")).toList());
+        String last = output.substring(output.lastIndexOf("> Room items:"));
+        assertEquals(List.of("> Room items:", "  book (2000 g): a guide to the university",
+                "Room total: 2000 g", "Carried items:", "  key (100 g): a small brass key",
+                "Carried total: 100 / 10000 g"), last.lines().limit(6).toList());
+    }
+
+    @Test
+    void reportsOverweightWithoutLosingRoomItem()
+    {
+        String output = play("take book\ngo south\ngo east\ntake printer\nitems\nquit\n");
+        String warning = "Too heavy! Capacity: 10000 g.";
+        assertTrue(output.contains(warning));
+        String afterFailure = output.substring(output.indexOf(warning));
+        assertTrue(afterFailure.contains("printer (9000 g): a heavy office printer"));
+        assertTrue(afterFailure.contains("Room total: 9000 g"));
+        assertTrue(afterFailure.contains("book (2000 g): a guide to the university"));
+        assertTrue(afterFailure.contains("Carried total: 2000 / 10000 g"));
+    }
+
+    @Test
+    void itemsReportsEmptyRoomAndListsBothPickupsInOrder()
+    {
+        String output = play("help\nitems\ntake book\ntake key\nitems\nquit\n");
+        assertTrue(output.contains("take <item>"));
+        assertTrue(output.contains("Use items"));
+        assertTrue(output.contains("Carried items: none"));
+        String last = output.substring(output.lastIndexOf("> Room items:"));
+        assertEquals(List.of("> Room items: none", "Room total: 0 g", "Carried items:",
+                "  book (2000 g): a guide to the university", "  key (100 g): a small brass key",
+                "Carried total: 2100 / 10000 g"), last.lines().limit(6).toList());
+    }
+
+    @Test
+    void rejectsMissingArgumentsAndMissingItems()
+    {
+        String output = play("take\ntake missing\ntake key extra\nitems\nquit\n");
+        assertTrue(output.contains("Take what?"));
+        assertTrue(output.contains("No such item in this room."));
+        assertTrue(output.contains("Carried total: 0 / 10000 g"));
+        assertFalse(output.contains("Taken: key"));
+    }
+
+    @Test
+    void rejectsExtraArgumentsWithoutMoving()
+    {
+        String output = play("help now\nlook now\nback now\nitems now\ngo south extra\nquit\n");
+        for (String command : new String[] {"help", "look", "back", "items"}) {
+            assertTrue(output.contains("Usage: " + command));
+        }
+        assertFalse(output.contains("You are in a computing lab."));
+    }
 }

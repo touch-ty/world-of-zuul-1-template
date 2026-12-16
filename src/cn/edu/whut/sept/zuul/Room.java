@@ -8,8 +8,11 @@ import java.util.Objects;
 /** 地图中的一个地点。出口按方向查找，物品按名称查找，两者都按加入顺序显示。 */
 public class Room
 {
+    /** 描述房间位置的短语。 */
     private final String description;
+    /** 按方向查找相邻房间，未设置的方向不可通行。 */
     private final Map<String, Room> exits = new LinkedHashMap<>();
+    /** 按加入顺序保存房间内的物品，名称在房间内唯一。 */
     private final Map<String, Item> items = new LinkedHashMap<>();
 
     /**

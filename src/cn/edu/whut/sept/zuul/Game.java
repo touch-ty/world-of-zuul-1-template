@@ -9,9 +9,13 @@ import java.util.Scanner;
  */
 public class Game
 {
+    /** 解析、帮助和执行共用的注册表。 */
     private final CommandWords commands = new CommandWords();
+    /** 从当前会话的输入流逐行读取命令。 */
     private final Parser parser;
+    /** 游戏提示和命令结果的输出目标。 */
     private final PrintStream output;
+    /** 本次游戏的玩家，负责维护位置、来路和背包。 */
     private final Player player;
 
     /** 创建使用标准输入输出的游戏。 */
@@ -31,6 +35,8 @@ public class Game
         commands.register("quit", this::quit);
         commands.register("look", this::look);
         commands.register("back", this::back);
+        commands.register("take", this::take);
+        commands.register("items", this::items);
         parser = new Parser(commands, input, output);
     }
 
@@ -94,9 +100,14 @@ public class Game
      */
     private boolean printHelp(Command command)
     {
+        if (rejectArgument(command)) { return false; }
         output.println("Explore the university. Use go <direction> to move.");
         output.println("Use look to inspect the room and its items.");
         output.println("Use back to return one step. Repeat to retrace your route.");
+        output.println("Use take <item> to pick up an item, e.g. take key.");
+        output.println("Use items to check the room and your backpack.");
+        output.println("Item names are lowercase single words. Capacity: "
+                + player.getMaxWeight() + " g.");
         output.println("Your command words are:");
         commands.showAll(output);
         return false;
@@ -152,6 +163,40 @@ public class Game
             describeRoom();
         } else {
             output.println("There is no previous room.");
+        }
+        return false;
+    }
+
+    /**
+     * 拾取指定物品并报告校验结果。
+     * @param command 带物品名称的 take 命令
+     * @return false，继续游戏
+     */
+    private boolean take(Command command)
+    {
+        if (!command.hasSecondWord()) {
+            output.println("Take what?");
+            return false;
+        }
+        switch (player.take(command.getSecondWord())) {
+            case TAKEN -> output.println("Taken: " + command.getSecondWord());
+            case NOT_FOUND -> output.println("No such item in this room.");
+            case TOO_HEAVY -> output.println("Too heavy! Capacity: " + player.getMaxWeight() + " g.");
+            case DUPLICATE -> output.println("You already carry an item with that name.");
+        }
+        return false;
+    }
+
+    /**
+     * 显示房间和背包物品及各自总重量。
+     * @param command 无参数 items 命令
+     * @return false，继续游戏
+     */
+    private boolean items(Command command)
+    {
+        if (!rejectArgument(command)) {
+            output.println(player.getCurrentRoom().getItemString());
+            output.println(player.getInventoryString());
         }
         return false;
     }

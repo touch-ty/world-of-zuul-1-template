@@ -8,6 +8,7 @@ import java.util.Objects;
 /** 统一保存命令名称及处理器，供解析、帮助和执行使用。 */
 public class CommandWords
 {
+    /** 按注册顺序保存命令处理器，帮助列表也沿用该顺序。 */
     private final Map<String, CommandHandler> handlers = new LinkedHashMap<>();
 
     /** 创建空的命令注册表。 */
