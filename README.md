@@ -2,7 +2,7 @@
 
 World of Zuul 是一款用 Java 17 编写的命令行文字探险游戏。玩家从校门外出发，在五个地点之间自由探索。每次进入房间，终端都会列出出口、物品描述和重量。
 
-起点放着一把铜钥匙和一本校园指南。输入 `take book` 就能带上指南。背包最多装 10000 g，途中可以用 `items` 查看还带得动哪些东西。连续输入 `back` 会沿原路返回，已经拾取的物品仍在背包里。
+起点放着一把铜钥匙和一本校园指南。用 `take key` 拿起钥匙，向南走进实验室，再用 `drop key` 放下它。沿原路返回时，钥匙会留在实验室。输入 `items` 可以随时查看房间和背包里的物品。
 
 [设计与测试报告](REPORT.md) · [开发记录](docs/DEVELOPMENT.md) · [开发计划](docs/PLAN.md) · [课程任务](docs/ASSIGNMENT.md)
 
@@ -46,6 +46,23 @@ quit
 
 指南重 2000 g，背包只剩 8000 g 的容量。打印机重 9000 g，所以 `take printer` 会提示超重。紧接着输入 `items`，可以看到打印机仍在办公室。两次返回后，校门外只剩 100 g 的铜钥匙，指南还在背包里。
 
+想把打印机带走，可以重新开始游戏，试试下面的路线。先拿起钥匙和指南，到办公室后用 `drop all` 腾出背包，再拿打印机。
+
+```text
+take key
+take book
+go south
+go east
+take printer
+drop all
+items
+take printer
+items
+quit
+```
+
+第一次拿打印机会超重。放下钥匙和指南后，办公室里的物品共重 11100 g，背包为空。再次拾取时，打印机进入背包，房间里留下 2100 g 的钥匙和指南。10000 g 的上限只限制背包。
+
 ## 命令与地图
 
 | 命令 | 用法 |
@@ -55,6 +72,8 @@ quit
 | `look` | 再次查看位置、出口、每件物品和总重量。 |
 | `back` | 回到上次成功移动前的位置。可以连续使用，走错方向不会改变返回路线。 |
 | `take <物品名>` | 拾取当前房间的物品，例如 `take key`。超重或背包中已有同名物品时，物品留在原处。 |
+| `drop <物品名>` | 把一件随身物品放在当前房间，例如 `drop key`。 |
+| `drop all` | 放下全部随身物品。如果有一件与房间物品重名，整次操作取消。 |
 | `items` | 分别列出房间和背包里的物品及总重量，显示背包负重上限。 |
 | `quit` | 结束游戏。 |
 
@@ -72,6 +91,6 @@ Campus pub ─── Main entrance ─── Lecture theater
 
 - [游戏入口](src/cn/edu/whut/sept/zuul/Main.java)启动命令循环。[Game](src/cn/edu/whut/sept/zuul/Game.java) 注册命令，[Room](src/cn/edu/whut/sept/zuul/Room.java) 管理出口和物品，[Player](src/cn/edu/whut/sept/zuul/Player.java) 保存位置、移动历史和背包。
 - 运行 `mvn test` 执行[单元测试和交互测试](test/cn/edu/whut/sept/zuul)。执行 `mvn clean verify` 后可在 `target/site/jacoco/index.html` 查看覆盖率。Windows 中文路径下若未生成报告，参见[构建与覆盖率](docs/DEVELOPMENT.md#构建与覆盖率)。
-- [下一次迭代](docs/PLAN.md)将支持放下单件或全部物品，并检查房间里有同名物品时能否保留原来的两份清单。
+- [开发计划](docs/PLAN.md)列出了跨房间转移物品的验收步骤、负重边界和后续构建检查。
 
 项目基于 [World of Zuul 课程模板](https://github.com/wutaise/world-of-zuul-1-template) 扩展，保留了原有五个地点及其出口。
