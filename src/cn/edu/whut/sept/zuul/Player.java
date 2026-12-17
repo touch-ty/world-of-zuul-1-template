@@ -129,6 +129,36 @@ public class Player
         return TakeResult.TAKEN;
     }
 
+    /**
+     * 将随身物品放入当前房间。只有房间接收成功后，才从背包移除原物品。
+     * @param itemName 待丢弃物品名称
+     * @return 转移成功时返回 true
+     */
+    public boolean drop(String itemName)
+    {
+        Item item = inventory.get(itemName);
+        if (item == null || !currentRoom.addItem(item)) { return false; }
+        inventory.remove(itemName);
+        return true;
+    }
+
+    /**
+     * 按拾取顺序把全部物品放入当前房间。有任何同名冲突时，两份清单均保持原样。
+     * @return 全部转移成功时返回 true，空背包也返回 true
+     */
+    public boolean dropAll()
+    {
+        // 先检查整份清单，最后一件重名也不能让前面的物品提前移出背包。
+        for (String itemName : inventory.keySet()) {
+            if (currentRoom.getItem(itemName) != null) { return false; }
+        }
+        for (Item item : inventory.values()) {
+            currentRoom.addItem(item);
+        }
+        inventory.clear();
+        return true;
+    }
+
     /** @return 背包物品、描述、总重量和上限的展示文本 */
     public String getInventoryString()
     {

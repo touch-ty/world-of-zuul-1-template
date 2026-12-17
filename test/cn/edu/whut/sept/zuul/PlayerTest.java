@@ -1,5 +1,6 @@
 package cn.edu.whut.sept.zuul;
 
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import static cn.edu.whut.sept.zuul.Player.TakeResult.*;
@@ -137,6 +138,21 @@ class PlayerTest
     }
 
     @Test
+    void takeAndDropPreserveTheSameItem()
+    {
+        Item key = new Item("key", "key", 100);
+        start.addItem(key);
+        assertEquals(TAKEN, player.take("key"));
+        assertNull(start.getItem("key"));
+        assertSame(key, player.getItems().get(0));
+        assertEquals(100, player.getCurrentWeight());
+        assertTrue(player.drop("key"));
+        assertSame(key, start.getItem("key"));
+        assertTrue(player.getItems().isEmpty());
+        assertEquals(0, player.getCurrentWeight());
+    }
+
+    @Test
     void acceptsExactlyCapacityAndRejectsOneMoreGram()
     {
         Item heavy = new Item("heavy", "exact capacity", 10000);
@@ -159,6 +175,43 @@ class PlayerTest
     }
 
     @Test
+    void droppingAnItemNotCarriedDoesNotRemoveItFromTheRoom()
+    {
+        Item book = new Item("book", "guide", 2000);
+        Item key = new Item("key", "brass key", 100);
+        start.addItem(book);
+        start.addItem(key);
+        player.take("book");
+        assertFalse(player.drop("key"));
+        assertEquals(List.of(book), player.getItems());
+        assertEquals(List.of(key), start.getItems());
+    }
+
+    @Test
+    void droppingAllTransfersEveryItemAndResetsWeight()
+    {
+        Item key = new Item("key", "key", 100);
+        Item book = new Item("book", "book", 2000);
+        Item laptop = new Item("laptop", "laptop", 4000);
+        start.addItem(key);
+        start.addItem(book);
+        lab.addItem(laptop);
+        player.take("book");
+        player.take("key");
+        player.move("south");
+        assertTrue(player.dropAll());
+        assertEquals(List.of(laptop, book, key), lab.getItems());
+        assertEquals(6100, lab.getTotalWeight());
+        assertTrue(player.getItems().isEmpty());
+        assertEquals(0, player.getCurrentWeight());
+        assertTrue(player.dropAll());
+        assertEquals(List.of(laptop, book, key), lab.getItems());
+        assertTrue(player.back());
+        assertTrue(start.getItems().isEmpty());
+        assertEquals(6100, lab.getTotalWeight());
+    }
+
+    @Test
     void takingSameNamedItemInAnotherRoomDoesNotReplaceInventory()
     {
         Item first = new Item("key", "first", 100);
@@ -172,6 +225,32 @@ class PlayerTest
         assertSame(second, lab.getItem("key"));
         assertEquals(100, player.getCurrentWeight());
         assertEquals(200, lab.getTotalWeight());
+        assertFalse(player.drop("key"));
+        assertSame(first, player.getItems().get(0));
+        assertSame(second, lab.getItem("key"));
+    }
+
+    @Test
+    void lastItemConflictCancelsTheEntireDropWithoutReorderingEitherList()
+    {
+        Item book = new Item("book", "guide", 2000);
+        Item key = new Item("key", "first", 100);
+        Item otherKey = new Item("key", "second", 200);
+        start.addItem(book);
+        start.addItem(key);
+        lab.addItem(otherKey);
+        player.take("book");
+        player.take("key");
+        player.move("south");
+        assertFalse(player.dropAll());
+        assertEquals(List.of(book, key), player.getItems());
+        assertEquals(List.of(otherKey), lab.getItems());
+        assertEquals(2100, player.getCurrentWeight());
+        assertEquals(200, lab.getTotalWeight());
+        assertTrue(player.back());
+        assertTrue(player.dropAll());
+        assertEquals(List.of(book, key), start.getItems());
+        assertSame(otherKey, lab.getItem("key"));
     }
 
     @Test

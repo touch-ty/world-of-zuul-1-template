@@ -106,6 +106,47 @@ class GameTest
     }
 
     @Test
+    void droppedKeyStaysInTheLabAfterReturningToTheEntrance()
+    {
+        String output = play("take key\ngo south\ndrop key\nitems\nback\nitems\ngo south\nlook\nquit\n");
+        String afterDrop = output.substring(output.indexOf("> Dropped: key"));
+        assertEquals(List.of("Room total: 4100 g", "Carried total: 0 / 10000 g",
+                "Room total: 2000 g", "Room total: 2000 g", "Carried total: 0 / 10000 g",
+                "Room total: 4100 g", "Room total: 4100 g"),
+                afterDrop.lines().filter(line -> line.contains(" total: ")).toList());
+        String lastLook = afterDrop.substring(afterDrop.lastIndexOf("> You are "));
+        assertTrue(lastLook.contains("in a computing lab"));
+        assertTrue(lastLook.contains("key (100 g): a small brass key"));
+        assertTrue(lastLook.contains("laptop (4000 g)"));
+    }
+
+    @Test
+    void droppingEverythingReleasesCapacityForThePrinter()
+    {
+        String output = play("take key\ntake book\ngo south\ngo east\ntake printer\n"
+                + "drop all\nitems\ntake printer\nitems\nquit\n");
+        assertTrue(output.contains("Too heavy!"));
+        String afterDrop = output.substring(output.indexOf("> Dropped all items."));
+        assertTrue(afterDrop.contains("Carried items: none"));
+        assertTrue(afterDrop.contains("Taken: printer"));
+        assertEquals(List.of("Room total: 11100 g", "Carried total: 0 / 10000 g",
+                "Room total: 2100 g", "Carried total: 9000 / 10000 g"),
+                afterDrop.lines().filter(line -> line.contains(" total: ")).toList());
+    }
+
+    @Test
+    void invalidDropCommandsPreserveTheBackpackAndAllowAnotherTry()
+    {
+        String output = play("help\ndrop all\ntake key\ndrop all extra\ndrop book\nitems\n"
+                + "drop key\ndrop all\nquit\n");
+        assertTrue(output.contains("drop <item> or drop all"));
+        assertEquals(2, output.lines().filter(line -> line.equals("> Your backpack is empty.")).count());
+        assertFalse(output.contains("Dropped all items."));
+        assertTrue(output.contains("Carried total: 100 / 10000 g"));
+        assertTrue(output.contains("Dropped: key"));
+    }
+
+    @Test
     void itemsShowsTheRoomAndBackpackSeparatelyAfterMovingAndReturning()
     {
         String output = play("take key\nitems\ngo south\nitems\nback\nitems\nquit\n");
@@ -158,6 +199,14 @@ class GameTest
         assertTrue(output.contains("No such item in this room."));
         assertTrue(output.contains("Carried total: 0 / 10000 g"));
         assertFalse(output.contains("Taken: key"));
+    }
+
+    @Test
+    void rejectsMissingDropTarget()
+    {
+        String output = play("drop\ndrop missing\nquit\n");
+        assertTrue(output.contains("Drop what?"));
+        assertTrue(output.contains("Cannot drop: item not carried"));
     }
 
     @Test

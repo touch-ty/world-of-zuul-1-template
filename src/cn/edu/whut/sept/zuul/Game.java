@@ -36,6 +36,7 @@ public class Game
         commands.register("look", this::look);
         commands.register("back", this::back);
         commands.register("take", this::take);
+        commands.register("drop", this::drop);
         commands.register("items", this::items);
         parser = new Parser(commands, input, output);
     }
@@ -106,6 +107,7 @@ public class Game
         output.println("Use back to return one step. Repeat to retrace your route.");
         output.println("Use take <item> to pick up an item, e.g. take key.");
         output.println("Use items to check the room and your backpack.");
+        output.println("Use drop <item> or drop all to leave items in this room.");
         output.println("Item names are lowercase single words. Capacity: "
                 + player.getMaxWeight() + " g.");
         output.println("Your command words are:");
@@ -183,6 +185,31 @@ public class Game
             case NOT_FOUND -> output.println("No such item in this room.");
             case TOO_HEAVY -> output.println("Too heavy! Capacity: " + player.getMaxWeight() + " g.");
             case DUPLICATE -> output.println("You already carry an item with that name.");
+        }
+        return false;
+    }
+
+    /**
+     * 丢弃指定物品或全部物品。
+     * @param command 带物品名称或 all 的 drop 命令
+     * @return false，继续游戏
+     */
+    private boolean drop(Command command)
+    {
+        if (!command.hasSecondWord()) {
+            output.println("Drop what?");
+            return false;
+        }
+        String name = command.getSecondWord();
+        if (!name.equals("all")) {
+            output.println(player.drop(name) ? "Dropped: " + name
+                    : "Cannot drop: item not carried or name already in room.");
+        } else if (player.getItems().isEmpty()) {
+            output.println("Your backpack is empty.");
+        } else if (player.dropAll()) {
+            output.println("Dropped all items.");
+        } else {
+            output.println("Nothing dropped: a room item has the same name.");
         }
         return false;
     }
