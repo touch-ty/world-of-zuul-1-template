@@ -21,6 +21,13 @@
             <version>${junit.version}</version>
             <scope>test</scope>
         </dependency>
+        <dependency>
+            <groupId>org.jacoco</groupId>
+            <artifactId>org.jacoco.agent</artifactId>
+            <version>${jacoco.version}</version>
+            <classifier>runtime</classifier>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
     <build>
         <sourceDirectory>src</sourceDirectory>
@@ -37,8 +44,8 @@
                 <artifactId>maven-surefire-plugin</artifactId>
                 <version>3.5.2</version>
                 <configuration>
-                    <!-- 在项目根目录运行测试，避免将中文绝对路径传入 Java agent。 -->
-                    <argLine>-javaagent:target/jacoco-agent.jar=destfile=target/jacoco.exec</argLine>
+                    <!-- 从 Maven 仓库加载代理，覆盖率数据写到项目相对路径。 -->
+                    <argLine>"-javaagent:@{org.jacoco:org.jacoco.agent:jar:runtime}=destfile=target/jacoco.exec"</argLine>
                     <failIfNoTests>true</failIfNoTests>
                 </configuration>
             </plugin>
@@ -56,21 +63,9 @@
                 <version>3.8.1</version>
                 <executions>
                     <execution>
-                        <id>copy-coverage-agent</id>
-                        <phase>process-test-classes</phase>
-                        <goals><goal>copy</goal></goals>
-                        <configuration>
-                            <artifactItems>
-                                <artifactItem>
-                                    <groupId>org.jacoco</groupId>
-                                    <artifactId>org.jacoco.agent</artifactId>
-                                    <version>${jacoco.version}</version>
-                                    <classifier>runtime</classifier>
-                                    <outputDirectory>${project.build.directory}</outputDirectory>
-                                    <destFileName>jacoco-agent.jar</destFileName>
-                                </artifactItem>
-                            </artifactItems>
-                        </configuration>
+                        <id>resolve-coverage-agent</id>
+                        <phase>initialize</phase>
+                        <goals><goal>properties</goal></goals>
                     </execution>
                 </executions>
             </plugin>
