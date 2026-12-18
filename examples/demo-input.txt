@@ -1,0 +1,19 @@
+help
+look
+take key
+take book
+items
+go south
+take laptop
+go east
+take printer
+items
+back
+back
+back
+drop key
+drop all
+items
+go north
+quit now
+quit

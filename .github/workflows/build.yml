@@ -1,0 +1,68 @@
+name: Java build and tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: 校园探险
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: 校园探险
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+          cache-dependency-path: 校园探险/pom.xml
+      - name: Run tests and package the game
+        shell: pwsh
+        run: |
+          if ($IsWindows) {
+            .\mvnw.cmd -B -ntp clean verify
+          } else {
+            ./mvnw -B -ntp clean verify
+          }
+      - name: Check coverage output
+        shell: bash
+        run: |
+          test -s target/jacoco.exec
+          test -s target/site/jacoco/index.html
+          test -s target/site/jacoco/jacoco.xml
+          grep -Eq 'type="LINE" missed="[0-9]+" covered="[1-9][0-9]*"' target/site/jacoco/jacoco.xml
+      - name: Check Javadoc including private members
+        run: javadoc -quiet -private -Werror -encoding UTF-8 -docencoding UTF-8 -charset UTF-8 -d target/apidocs -sourcepath src -subpackages cn.edu.whut.sept.zuul
+      - name: Replay the demo against the packaged JAR
+        shell: bash
+        run: |
+          java -jar target/world-of-zuul-1.0.0.jar < examples/demo-input.txt > target/demo-output.txt
+          grep -F 'Too heavy! Capacity: 10000 g.' target/demo-output.txt
+          grep -F 'There is no previous room.' target/demo-output.txt
+          grep -F 'Room total: 6100 g' target/demo-output.txt
+          grep -F 'Carried total: 0 / 10000 g' target/demo-output.txt
+          grep -F 'Thank you for playing. Good bye.' target/demo-output.txt
+      - name: Save test, coverage and demo results
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: verification-${{ matrix.os }}
+          path: |
+            校园探险/target/surefire-reports
+            校园探险/target/site/jacoco
+            校园探险/target/demo-output.txt
+          retention-days: 14
