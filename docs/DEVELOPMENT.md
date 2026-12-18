@@ -8,6 +8,7 @@
 | 2026-12-15 | [462a02f](https://github.com/touch-ty/world-of-zuul-1-template/commit/462a02ffd19d5cf30ccd60e2339cbb1cd0af566a) | 记录玩家的移动历史，支持连续执行 `back` | 43 |
 | 2026-12-16 | [28f49c7](https://github.com/touch-ty/world-of-zuul-1-template/commit/28f49c77febf6cd66fc1c3e2a6c348ddf7cdc74d) | 用 `take` 拾取物品，用 `items` 查看房间和背包的清单与重量 | 57 |
 | 2026-12-17 | [c5884da](https://github.com/touch-ty/world-of-zuul-1-template/commit/c5884da3f45fc171d3d691e6c4fbaf374b1b762d) | 支持 `drop` 和 `drop all`，批量放下时先检查全部物品名称 | 65 |
+| 2026-12-18 | [8ccc3a6](https://github.com/touch-ty/world-of-zuul-1-template/commit/8ccc3a69ae60550eaf057d8649c1c2384af12119)、[fbd8a21](https://github.com/touch-ty/world-of-zuul-1-template/commit/fbd8a217ad2c69e9a1a753b4e5a21cf29c3fb67a) | 修复 Windows 中文目录下的覆盖率输出，加入跨平台构建和 JAR 试玩检查 | 65 |
 
 ## 12 月 3 日 建立测试基线，改进命令分派
 
@@ -93,6 +94,20 @@
 
 三次核对时两边总重都为 11100 g。背包清空后，之前超重的打印机可以正常拾取。本次新增 4 项玩家测试和 4 项交互测试，覆盖单件放下、批量转移、重名冲突、空背包和参数错误。
 
+## 12 月 18 日 测试通过但没有覆盖率报告
+
+在包含“实践”的目录中运行 `clean verify`，Maven 显示构建成功，JaCoCo 却输出 `Skipping JaCoCo execution due to missing execution data file.`。检查上级目录时发现，测试进程把数据写进了名称乱码的相邻目录。切换到 JDK 17.0.14 和 24.0.2 分别构建，都能复现。
+
+原配置用 `prepare-agent` 生成测试进程的启动参数，其中包含项目的绝对路径。第一次修改把代理复制到 `target/jacoco-agent.jar`，再让 Surefire 用相对路径加载代理、写入 `target/jacoco.exec`。两套本地 JDK 重新构建后，测试都能通过，JaCoCo 均分析了 9 个类。
+
+[首次线上构建](https://github.com/touch-ty/world-of-zuul-1-template/actions/runs/50205914253)中，Ubuntu 通过，Windows 在启动测试进程时退出，测试数为 0。日志显示 JVM 无法把 `target/jacoco-agent.jar` 加入类路径。第二次修改保留了执行数据的相对路径，把代理改为测试依赖，由 Maven 从依赖仓库解析它的位置。这样，加载代理时不再经过项目目录。
+
+为防止以后再次漏掉报告，[工作流](../.github/workflows/build.yml)在中文目录中检出项目，并检查数据文件、HTML 首页和 XML 报告是否非空，确认 XML 中有已覆盖的代码行。Javadoc 检查包含私有成员，警告会使构建失败。
+
+[修复后的线上构建](https://github.com/touch-ty/world-of-zuul-1-template/actions/runs/50206325946)在 Windows 和 Ubuntu 上均通过。下载两个任务的结果后，分别核对了 7 份 JUnit XML 文件和 JaCoCo 报告。两个平台各运行 65 项测试，均无失败、错误或跳过。覆盖的代码行和分支数也与本地一致。
+
+打包后重放[示例命令](../examples/demo-input.txt)，依次检查超重提示、用完返回历史后的提示和放下全部物品后的两份清单。校门外的钥匙、指南和笔记本电脑合计 6100 g，背包为 0 g。最后输入 `quit now` 后游戏仍可继续，输入 `quit` 才退出。
+
 ## 构建与覆盖率
 
 本地使用 Windows、Git 2.52.0 和 Oracle JDK 24.0.2，编译目标为 Java 17。12 月 10 日和 15 日的版本均完成 JAR 打包，并通过 Javadoc 的 `-Werror` 检查。
@@ -107,9 +122,11 @@
 | 12 月 16 日，`Player` | 100%（39/39） | 100%（18/18） |
 | 12 月 17 日，项目整体 | 97.93%（237/242） | 97.09%（100/103） |
 | 12 月 17 日，`Player` | 100%（51/51） | 100%（28/28） |
+| 12 月 18 日，项目整体 | 97.93%（237/242） | 97.09%（100/103） |
+| 12 月 18 日，`Player` | 100%（51/51） | 100%（28/28） |
 
 12 月 16 日从暂存区导出本次版本，在纯英文路径下运行 `mvn -o -B -ntp clean verify`。正式地图的物品名称都不同，重名拾取在玩家测试中使用自建房间验证，游戏中的重名提示尚未触发。
 
-12 月 17 日在独立目录中构建本次提交的源码，65 项测试全部通过，JAR 打包成功，私有成员也通过了 Javadoc 严格检查。新增的批量放下失败提示在正式地图中没有触发。下一步排查 Windows 中文路径下的覆盖率输出，并核对持续集成结果。
+12 月 17 日在独立目录中构建本次提交的源码，65 项测试全部通过，JAR 打包成功，私有成员也通过了 Javadoc 严格检查。新增的批量放下失败提示在正式地图中没有触发。
 
 [阶段报告与类图](../REPORT.md) · [开发计划](PLAN.md)

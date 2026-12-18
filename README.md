@@ -8,12 +8,23 @@ World of Zuul 是一款用 Java 17 编写的命令行文字探险游戏。玩家
 
 ## 启动游戏
 
-需要 JDK 17 或更高版本。已安装 Maven 时，在项目根目录运行测试并打包，然后启动游戏。
+需要 JDK 17 或更高版本。仓库自带 Maven Wrapper，首次运行时会下载 Maven 3.9.9 和项目依赖。在项目根目录执行以下命令。
 
-```shell
-mvn -B -ntp clean verify
+**Windows PowerShell**
+
+```powershell
+.\mvnw.cmd -B -ntp clean verify
 java -jar target/world-of-zuul-1.0.0.jar
 ```
+
+**Linux / macOS**
+
+```shell
+./mvnw -B -ntp clean verify
+java -jar target/world-of-zuul-1.0.0.jar
+```
+
+如果已经安装 Maven，也可以用 `mvn -B -ntp clean verify` 构建。
 
 <details>
 <summary>只安装了 JDK 时，直接编译运行</summary>
@@ -90,7 +101,20 @@ Campus pub ─── Main entrance ─── Lecture theater
 ## 开发与测试
 
 - [游戏入口](src/cn/edu/whut/sept/zuul/Main.java)启动命令循环。[Game](src/cn/edu/whut/sept/zuul/Game.java) 注册命令，[Room](src/cn/edu/whut/sept/zuul/Room.java) 管理出口和物品，[Player](src/cn/edu/whut/sept/zuul/Player.java) 保存位置、移动历史和背包。
-- 运行 `mvn test` 执行[单元测试和交互测试](test/cn/edu/whut/sept/zuul)。执行 `mvn clean verify` 后可在 `target/site/jacoco/index.html` 查看覆盖率。Windows 中文路径下若未生成报告，参见[构建与覆盖率](docs/DEVELOPMENT.md#构建与覆盖率)。
+- 只运行[单元测试和交互测试](test/cn/edu/whut/sept/zuul)时，把构建命令中的 `clean verify` 换成 `test`。完整构建后，用浏览器打开 `target/site/jacoco/index.html` 查看行和分支覆盖率。
+- [GitHub Actions](https://github.com/touch-ty/world-of-zuul-1-template/actions/workflows/build.yml) 在 Windows 和 Ubuntu 上执行构建，检查覆盖率文件和 Javadoc，再把[示例命令](examples/demo-input.txt)输入打包后的游戏。每次运行的 Artifacts 中可下载测试报告、覆盖率报告和游戏输出。
 - [开发计划](docs/PLAN.md)列出了跨房间转移物品的验收步骤、负重边界和后续构建检查。
+
+要在本地重放这段示例，先完成打包，再执行以下命令。示例中会先出现超重提示，最后在校门外放下全部物品。此时房间总重为 6100 g，背包为空。
+
+```powershell
+# Windows PowerShell
+Get-Content examples/demo-input.txt | java -jar target/world-of-zuul-1.0.0.jar
+```
+
+```shell
+# Linux / macOS
+java -jar target/world-of-zuul-1.0.0.jar < examples/demo-input.txt
+```
 
 项目基于 [World of Zuul 课程模板](https://github.com/wutaise/world-of-zuul-1-template) 扩展，保留了原有五个地点及其出口。

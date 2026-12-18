@@ -1,6 +1,6 @@
 # World of Zuul 校园文字探险设计与测试报告
 
-软件工程实践一 · 2026 年 12 月 17 日 · [项目仓库](https://github.com/touch-ty/world-of-zuul-1-template)
+软件工程实践一 · 2026 年 12 月 18 日 · [项目仓库](https://github.com/touch-ty/world-of-zuul-1-template)
 
 原版游戏允许玩家在五个地点间移动。走进实验室后，玩家能看到出口，却不知道房间里有什么。想沿原路返回，还得记住来时走过的每个方向。这两个场景分别对应本次扩充的 `look` 和 `back`。
 
@@ -182,10 +182,10 @@ Room total: 4000 g
 
 ## 验证方法与结果
 
-运行环境为 Windows、JDK 24.0.2、Maven 3.9.9，编译目标为 Java 17。项目根目录下执行以下命令可运行测试、生成覆盖率报告并启动游戏。
+项目的编译目标为 Java 17。本地分别在 Windows 的 JDK 17.0.14 和 24.0.2 下验证，使用 Maven Wrapper 固定 Maven 3.9.9。在项目根目录运行以下命令可执行测试、生成覆盖率报告并启动游戏。Linux 和 macOS 下将首行的 `.\mvnw.cmd` 换成 `./mvnw`。
 
-```shell
-mvn -B -ntp clean verify
+```powershell
+.\mvnw.cmd -B -ntp clean verify
 java -jar target/world-of-zuul-1.0.0.jar
 ```
 
@@ -205,8 +205,23 @@ java -jar target/world-of-zuul-1.0.0.jar
 
 JaCoCo 记录的行覆盖率为 97.93%（237/242），分支覆盖率为 97.09%（100/103）。`Player` 的行和分支覆盖率均为 100%。正式地图没有同名物品，测试用自建房间验证了重名冲突时的物品归属，交互测试尚未触发重名拾取和批量放下失败的提示。单独启动 JAR 的过程未计入覆盖率。
 
-本次在纯英文路径下生成了 `target/site/jacoco/index.html`。此前在 Windows 中文路径下未获得预期的数据文件，换目录只能暂时绕开问题。各版本的验证过程和差异见[开发记录](docs/DEVELOPMENT.md)。
+### 中文路径下的覆盖率报告
+
+12 月 18 日，在 Windows 的中文目录中用修改前的配置构建，65 项测试都通过了，但 JaCoCo 报告步骤提示找不到执行数据。检查目录后发现，数据写入了名称乱码的相邻目录。仅看 Maven 的 `BUILD SUCCESS` 无法发现这个问题。
+
+先把代理和输出位置都改为相对路径后，两套本地 JDK 均能生成报告，但 GitHub 的 Windows 运行器在加载项目内的代理时退出了。调整后的[构建配置](pom.xml)把 JaCoCo 代理声明为测试依赖，交给 Maven 解析它在本地依赖仓库中的位置。Surefire 加载该代理，执行数据则写到相对路径 `target/jacoco.exec`。重新构建后，两个本地环境均生成了 HTML 和 XML 报告，覆盖率与 12 月 17 日在英文路径下的结果一致。
+
+### 持续集成与回归结果
+
+[GitHub Actions 本次运行](https://github.com/touch-ty/world-of-zuul-1-template/actions/runs/50206325946)在 Windows 和 Ubuntu 上分别用 JDK 17 构建项目。两个任务都将源码检出到“校园探险”目录，检查测试结果、覆盖率文件和包含私有成员的 Javadoc，再运行打包后的游戏。检查覆盖率时，除了确认 HTML 和 XML 报告存在，还要确认 XML 中有实际覆盖的代码行。
+
+| 环境 | 测试通过 | 失败 / 错误 / 跳过 | 行覆盖 | 分支覆盖 | Javadoc 与 JAR 试玩 |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Windows | 65 | 0 / 0 / 0 | 237/242 | 100/103 | 通过 |
+| Ubuntu | 65 | 0 / 0 / 0 | 237/242 | 100/103 | 通过 |
+
+两个平台运行的是同一套用例。通过[示例命令](examples/demo-input.txt)重放超重拾取、连续返回和放下物品，最终房间总重为 6100 g，背包为空，游戏正常退出。
 
 ## 后续工作
 
-下一步将检查 Windows 中文路径下的覆盖率输出，并对照本地构建和 GitHub Actions 的测试、打包与 Javadoc 结果。具体安排见[开发计划](docs/PLAN.md)。
+下一步从个人仓库重新克隆项目，按 README 复核构建和试玩步骤，对照源码检查类图，并整理工时与缺陷记录。具体安排见[开发计划](docs/PLAN.md)。
