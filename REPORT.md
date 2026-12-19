@@ -1,14 +1,18 @@
 # World of Zuul 校园文字探险设计与测试报告
 
-软件工程实践一 · 2026 年 12 月 18 日 · [项目仓库](https://github.com/touch-ty/world-of-zuul-1-template)
+软件工程实践一 · 2026 年 12 月 19 日 · [项目仓库](https://github.com/touch-ty/world-of-zuul-1-template)
+
+## 项目目标
 
 原版游戏允许玩家在五个地点间移动。走进实验室后，玩家能看到出口，却不知道房间里有什么。想沿原路返回，还得记住来时走过的每个方向。这两个场景分别对应本次扩充的 `look` 和 `back`。
 
-玩家可以用 `take` 拿起物品，用 `drop` 在另一间房里放下，再用 `items` 核对两份清单。移动历史只记录走过的路线。在实验室放下钥匙后返回校门外，钥匙仍应留在实验室。当前版本的 65 项 JUnit 测试全部通过。
+第三项扩充是有负重上限的背包。玩家可以用 `take` 拿起物品，用 `drop` 在另一间房里放下，再用 `items` 核对两份清单。三项功能有一条共同的验收路线：从校门外带走钥匙，在实验室放下，返回校门外，再去实验室查看。此时钥匙应留在实验室，背包为空。沿原路返回只改变位置，不撤销已经发生的物品转移。
+
+为了在保留原有地图和命令的基础上加入这些操作，我先把命令分派从条件分支改为按名称查表，再把移动历史和背包交给玩家对象管理。下文分别说明结构变化、各项操作的约束和测试结果。
 
 ## 原始工程结构
 
-从校门外出发，输入 `go south` 就能到达实验室。这个过程涉及原始工程中的六个类。
+从校门外出发，输入 `go south` 就能到达实验室。这个过程涉及[原始版本](https://github.com/touch-ty/world-of-zuul-1-template/tree/9c688399fe804257567817fe9840b65fcbd81d23/src/cn/edu/whut/sept/zuul)中的六个类。
 
 1. `Main` 启动 `Game`。`Game` 创建五个房间，设置出口，把校门外设为起点。
 2. `Parser` 读取一行输入，用 `CommandWords` 确认 `go` 是有效命令，再将 `go` 和 `south` 封装为 `Command`。
@@ -29,19 +33,65 @@ classDiagram
 
 ## 当前结构与设计
 
-`Game` 负责创建地图和组织交互。`CommandWords` 管理命令的注册与查找，`Room` 管理出口和房间物品，`Player` 保存位置、来路和背包。这样可以在不启动交互循环的情况下，直接测试移动、返回和物品转移。
+`Game` 负责创建地图和组织交互。现在，解析与执行共用一份命令表，玩家的移动和物品转移可以脱离交互循环单独测试。下面两张类图以 `Game` 为连接点，分别展示命令如何执行、游戏状态如何保存。
+
+### 命令注册与分派
 
 ```mermaid
 classDiagram
     Main ..> Game : 启动
     Game --> Parser : 输入解析
     Game --> CommandWords : 注册和分派
+    Game ..> Command : 接收
+    Game ..> CommandHandler : 调用
     Parser --> CommandWords : 校验名称
     Parser ..> Command : 生成
     CommandWords --> CommandHandler : 保存处理器
     CommandHandler ..> Command : 执行参数
+    class Game {
+        +play() void
+        +processCommand(Command) boolean
+    }
+    class Parser {
+        +getCommand() Command
+        +parse(String) Command
+    }
+    class CommandWords {
+        +register(String, CommandHandler) void
+        +isCommand(String) boolean
+        +getHandler(String) CommandHandler
+        +showAll(PrintStream) void
+    }
+    class CommandHandler {
+        <<interface>>
+        +execute(Command) boolean
+    }
+```
+
+原来的 `CommandWords` 只保存合法的名称。新增命令时如果忘了修改 `Game.processCommand()`，解析器仍能识别它，游戏却没有对应的动作。现在，`CommandWords` 用 `LinkedHashMap<String, CommandHandler>` 把名称和处理方法保存在一起，帮助列表按注册顺序输出。`register` 用 `putIfAbsent` 检查重名，重复注册会抛出异常，原有处理方法仍然有效。
+
+例如，[Game 的构造方法](src/cn/edu/whut/sept/zuul/Game.java)通过方法引用注册拾取和查询命令：
+
+```java
+commands.register("take", this::take);
+commands.register("items", this::items);
+```
+
+解析器检查名称，`Game.processCommand()` 按名称取出处理器并执行。处理方法返回 `true` 表示结束游戏，返回 `false` 表示继续读取命令。八条命令共用这段分派逻辑，`drop all` 中的 `all` 作为参数传给 `drop`。
+
+[ParserTest](test/cn/edu/whut/sept/zuul/ParserTest.java) 先创建解析器，再临时注册 `dance`。原解析器能够识别这个新名称，命令列表会显示它，取出的处理器也能执行。测试同时检查了重复注册、空名称和含空格的名称。这些检查让命令表的配置错误在注册时就能暴露。
+
+### 玩家、房间与物品
+
+`Game` 创建地图时把起点传给 `Player`。每个玩家有自己的当前位置、移动历史和背包。多个玩家可以引用同一个房间，因此从房间取走物品后，其他玩家再查看这个房间时也看不到它。
+
+```mermaid
+classDiagram
     Game --> Player : player
     Game ..> Room : 创建地图
+    Game ..> Item : 放置初始物品
+    Game ..> TakeResult : 选择提示
+    Player ..> TakeResult : 拾取结果
     Player --> "1" Room : currentRoom
     Player --> "0..*" Room : history
     Player "0..1" o-- "0..*" Item : inventory
@@ -60,9 +110,12 @@ classDiagram
     }
     Room --> Room : exits
     Room "0..1" o-- "0..*" Item : items
-    class CommandHandler {
-        <<interface>>
-        +execute(Command) boolean
+    class TakeResult {
+        <<enumeration>>
+        TAKEN
+        NOT_FOUND
+        TOO_HEAVY
+        DUPLICATE
     }
     class Item {
         -String name
@@ -80,20 +133,7 @@ classDiagram
     }
 ```
 
-### 命令注册与分派
-
-原来只在 `CommandWords` 中添加命令名，会出现解析器能认出命令、`Game` 却没有对应处理分支的情况。现在，`CommandWords` 用 `LinkedHashMap<String, CommandHandler>` 把名称和处理方法保存在一起。帮助列表也按注册顺序输出。
-
-以新增的两条命令为例，[Game 的构造方法](src/cn/edu/whut/sept/zuul/Game.java)通过方法引用完成注册。
-
-```java
-commands.register("take", this::take);
-commands.register("items", this::items);
-```
-
-解析器检查名称，`Game.processCommand()` 按名称取出处理器并执行。处理方法返回 `true` 表示结束游戏，返回 `false` 表示继续读取命令。新增命令只需实现处理方法并注册，无需扩展分派逻辑。
-
-目前的八条命令都可以直接复用 `Game` 的方法。若以后某条命令需要独立保存状态，也可以让单独的类实现 `CommandHandler`，沿用同一套注册方式。
+图中的 `TakeResult` 是 [Player](src/cn/edu/whut/sept/zuul/Player.java) 的内部枚举。拾取成功、房间内找不到物品、超重和背包内重名分别对应四种结果。`Player.take()` 只判断能否转移物品，`Game` 负责把结果转换为提示。这样，单元测试可以直接断言失败原因，交互测试再检查玩家看到的文字。
 
 ### 输入错误与退出
 
@@ -189,7 +229,7 @@ Room total: 4000 g
 java -jar target/world-of-zuul-1.0.0.jar
 ```
 
-[README](README.md) 提供了直接使用 JDK 编译的方法和试玩路线。运行游戏后可以逐行输入上表中的命令，核对每次移动的结果。交互测试把命令序列传给 `Scanner`，再用 `PrintStream` 收集输出，按顺序检查提示、位置和物品。
+[README](README.md#第一次探索) 提供了直接使用 JDK 编译的方法和两条试玩路线。单元测试直接检查玩家的位置、物品实例和清单顺序。交互测试把命令序列传给 `Scanner`，再用 `PrintStream` 收集输出，按顺序检查提示、位置和物品。
 
 | 测试类 | 用例数 | 验证内容 |
 | --- | --- | --- |
@@ -201,9 +241,19 @@ java -jar target/world-of-zuul-1.0.0.jar
 | RoomTest | 7 | 出口、多个物品、重名保护、快照及重量溢出 |
 | LookTest | 5 | 当前房间、连续查看、多余参数及帮助列表 |
 
-12 月 17 日，65 项测试全部通过，无失败、错误或跳过。Javadoc 通过 `-private -Werror` 检查。运行打包后的 JAR 验证了两条路线：在实验室放下钥匙后返回起点并再次进入实验室；在办公室放下全部物品后重新拾取打印机。两条路线的清单和重量见[开发记录](docs/DEVELOPMENT.md)。
+12 月 19 日从个人仓库下载 [`df90c32` 的源码](https://github.com/touch-ty/world-of-zuul-1-template/tree/df90c32c0c8756e798af653077c66b7a622dbc71)，在新的“校园探险”目录中构建。7 个测试类共运行 65 项测试，全部通过，无失败、错误或跳过。用 Maven 打包后运行 JAR，再用 `javac --release 17` 直接编译运行，两种启动方式在以下三组输入下的输出逐行一致。
 
-JaCoCo 记录的行覆盖率为 97.93%（237/242），分支覆盖率为 97.09%（100/103）。`Player` 的行和分支覆盖率均为 100%。正式地图没有同名物品，测试用自建房间验证了重名冲突时的物品归属，交互测试尚未触发重名拾取和批量放下失败的提示。单独启动 JAR 的过程未计入覆盖率。
+| 输入 | 核对结果 |
+| --- | --- |
+| 只带指南去办公室，尝试拿打印机，再连续返回两次 | 超重后打印机仍在办公室。回到校门外时，房间里只有 100 g 的钥匙，背包里仍有 2000 g 的指南。 |
+| 带钥匙和指南去办公室，放下全部物品后重试 | 放下后房间总重 11100 g，背包为空。再拾取后房间剩 2100 g，背包中的打印机重 9000 g，两边总重不变。 |
+| 重放 [19 条示例命令](examples/demo-input.txt) | 历史用完时提示无法返回。放下全部物品后校门外共有 6100 g，背包为空。`quit now` 被拒绝，随后 `quit` 正常退出。 |
+
+JaCoCo 记录的行覆盖率为 97.93%（237/242），分支覆盖率为 97.09%（100/103）。`Player` 的 51 行和 28 个分支均已覆盖。未执行的 5 行分别位于 `Main.main`、`Game` 的无参构造方法和两处重名提示。交互测试使用带输入输出参数的构造方法，单独启动 JAR 的过程未计入覆盖率。
+
+### 代码注释与接口约定
+
+[包说明](src/cn/edu/whut/sept/zuul/package-info.java)概括命令表、地图和玩家之间的关系。方法注释重点说明调用方容易混淆的行为。例如，`Parser.getCommand()` 在输入结束时返回 `null`，空行则返回无效命令；`Player.dropAll()` 对空背包返回 `true`，而交互层会提前判断并提示背包为空。负重检查和批量放下的行内注释说明了为什么先做减法、为什么要分两次遍历。使用 JDK 17 的 `javadoc -private -Werror` 生成文档，包含私有成员的检查通过。
 
 ### 中文路径下的覆盖率报告
 
@@ -213,15 +263,19 @@ JaCoCo 记录的行覆盖率为 97.93%（237/242），分支覆盖率为 97.09%�
 
 ### 持续集成与回归结果
 
-[GitHub Actions 本次运行](https://github.com/touch-ty/world-of-zuul-1-template/actions/runs/50206325946)在 Windows 和 Ubuntu 上分别用 JDK 17 构建项目。两个任务都将源码检出到“校园探险”目录，检查测试结果、覆盖率文件和包含私有成员的 Javadoc，再运行打包后的游戏。检查覆盖率时，除了确认 HTML 和 XML 报告存在，还要确认 XML 中有实际覆盖的代码行。
+[12 月 18 日的 GitHub Actions 构建](https://github.com/touch-ty/world-of-zuul-1-template/actions/runs/50206325946)在 Windows 和 Ubuntu 上分别用 JDK 17 构建项目。两个任务都将源码检出到“校园探险”目录，检查测试结果、覆盖率文件和包含私有成员的 Javadoc，再运行打包后的游戏。检查覆盖率时，除了确认 HTML 和 XML 报告存在，还要确认 XML 中有实际覆盖的代码行。
 
 | 环境 | 测试通过 | 失败 / 错误 / 跳过 | 行覆盖 | 分支覆盖 | Javadoc 与 JAR 试玩 |
 | --- | ---: | ---: | ---: | ---: | --- |
 | Windows | 65 | 0 / 0 / 0 | 237/242 | 100/103 | 通过 |
 | Ubuntu | 65 | 0 / 0 / 0 | 237/242 | 100/103 | 通过 |
 
-两个平台运行的是同一套用例。通过[示例命令](examples/demo-input.txt)重放超重拾取、连续返回和放下物品，最终房间总重为 6100 g，背包为空，游戏正常退出。
+两个平台运行同一套用例，覆盖行数、分支数和示例命令的最终结果与 12 月 19 日的本地验证一致。
 
-## 后续工作
+## 迭代复盘与改进方向
 
-下一步从个人仓库重新克隆项目，按 README 复核构建和试玩步骤，对照源码检查类图，并整理工时与缺陷记录。具体安排见[开发计划](docs/PLAN.md)。
+[开发计划](docs/PLAN.md)把连续返回安排在 12 月 14 日前完成，实际在 15 日通过验收。随后把背包拆成拾取与查询、单件与批量放下两次提交。16 日先确认超重时物品留在原地，17 日再用同一台打印机验证清空背包后可以重试。各版本的提交和测试结果见[开发记录](docs/DEVELOPMENT.md)。
+
+这次最容易误判的是超重测试。进入办公室时，游戏已经显示过打印机。如果在整段输出中查找 `printer`，即使拾取失败后打印机消失了，测试仍可能通过。我把检查范围缩到超重提示之后的 `items` 输出，同时核对房间和背包的重量。批量放下也采用了相同的思路：让最后一件物品发生冲突，再检查前面的物品是否被错误转移。
+
+目前五个地点的物品名称各不相同。重名拾取和批量放下失败已用自建房间验证，游戏中的两条对应提示尚未通过交互测试。后续可以让 `Game` 接受测试指定的起始房间，在两个房间各放一把钥匙，重放拾取和放下命令，同时核对提示、物品归属和顺序。这样能覆盖从输入到输出的完整过程，也不必为测试改动正式地图。
