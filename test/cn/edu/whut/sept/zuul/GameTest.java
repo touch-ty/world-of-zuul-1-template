@@ -18,6 +18,20 @@ class GameTest
         return output.toString(StandardCharsets.UTF_8);
     }
 
+    private String playWithTwoKeys(String input)
+    {
+        Room entrance = new Room("at the entrance");
+        Room lab = new Room("in the lab");
+        entrance.setExit("south", lab);
+        entrance.addItem(new Item("book", "a guide", 2000));
+        entrance.addItem(new Item("key", "a brass key", 100));
+        lab.addItem(new Item("key", "a steel key", 200));
+
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        new Game(new Scanner(input), new PrintStream(output, true, StandardCharsets.UTF_8), entrance).play();
+        return output.toString(StandardCharsets.UTF_8);
+    }
+
     @Test
     void originalMovementAndHelpStillWork()
     {
@@ -176,6 +190,39 @@ class GameTest
         assertTrue(afterFailure.contains("Room total: 9000 g"));
         assertTrue(afterFailure.contains("book (2000 g): a guide to the university"));
         assertTrue(afterFailure.contains("Carried total: 2000 / 10000 g"));
+    }
+
+    @Test
+    void takingAnotherKeyReportsTheConflictAndKeepsBothKeysInPlace()
+    {
+        String output = playWithTwoKeys("take key\ngo south\ntake key\nitems\nquit\n");
+        String warning = "> You already carry an item with that name.";
+        assertTrue(output.contains(warning));
+        assertEquals(List.of(warning,
+                "> Room items:", "  key (200 g): a steel key", "Room total: 200 g",
+                "Carried items:", "  key (100 g): a brass key", "Carried total: 100 / 10000 g",
+                "> Thank you for playing. Good bye."),
+                output.substring(output.indexOf(warning)).lines().toList());
+    }
+
+    @Test
+    void dropAllReportsLastItemConflictAndSucceedsAfterReturning()
+    {
+        String output = playWithTwoKeys("take book\ntake key\ngo south\ndrop all\nitems\n"
+                + "back\ndrop all\nitems\nquit\n");
+        String warning = "> Nothing dropped: a room item has the same name.";
+        assertTrue(output.contains(warning));
+        String afterConflict = output.substring(output.indexOf(warning));
+        assertEquals(List.of(warning,
+                "> Room items:", "  key (200 g): a steel key", "Room total: 200 g",
+                "Carried items:", "  book (2000 g): a guide", "  key (100 g): a brass key",
+                "Carried total: 2100 / 10000 g"),
+                afterConflict.lines().takeWhile(line -> !line.startsWith("> You are ")).toList());
+        assertTrue(afterConflict.contains("> Dropped all items."));
+        assertEquals(List.of("> Room items:", "  book (2000 g): a guide", "  key (100 g): a brass key",
+                "Room total: 2100 g", "Carried items: none", "Carried total: 0 / 10000 g",
+                "> Thank you for playing. Good bye."),
+                afterConflict.substring(afterConflict.lastIndexOf("> Room items:")).lines().toList());
     }
 
     @Test

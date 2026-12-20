@@ -28,8 +28,19 @@ public class Game
      */
     public Game(Scanner input, PrintStream output)
     {
+        this(input, output, createRooms());
+    }
+
+    /**
+     * 从指定房间开始游戏，沿该房间的出口探索地图。
+     * @param input 用户输入，由调用方管理生命周期
+     * @param output 游戏输出
+     * @param start 玩家所在地图的起点
+     */
+    Game(Scanner input, PrintStream output, Room start)
+    {
         this.output = output;
-        player = new Player("Explorer", createRooms());
+        player = new Player("Explorer", start);
         commands.register("go", this::goRoom);
         commands.register("help", this::printHelp);
         commands.register("quit", this::quit);
@@ -42,7 +53,7 @@ public class Game
     }
 
     /** @return 创建原有五个房间、出口及初始物品后的起点 */
-    private Room createRooms()
+    private static Room createRooms()
     {
         Room outside = new Room("outside the main entrance of the university");
         Room theater = new Room("in a lecture theater");
