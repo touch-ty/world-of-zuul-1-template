@@ -9,6 +9,8 @@
 | 2026-12-16 | [28f49c7](https://github.com/touch-ty/world-of-zuul-1-template/commit/28f49c77febf6cd66fc1c3e2a6c348ddf7cdc74d) | 用 `take` 拾取物品，用 `items` 查看房间和背包的清单与重量 | 57 |
 | 2026-12-17 | [c5884da](https://github.com/touch-ty/world-of-zuul-1-template/commit/c5884da3f45fc171d3d691e6c4fbaf374b1b762d) | 支持 `drop` 和 `drop all`，批量放下时先检查全部物品名称 | 65 |
 | 2026-12-18 | [8ccc3a6](https://github.com/touch-ty/world-of-zuul-1-template/commit/8ccc3a69ae60550eaf057d8649c1c2384af12119)、[fbd8a21](https://github.com/touch-ty/world-of-zuul-1-template/commit/fbd8a217ad2c69e9a1a753b4e5a21cf29c3fb67a) | 修复 Windows 中文目录下的覆盖率输出，加入跨平台构建和 JAR 试玩检查 | 65 |
+| 2026-12-19 | [b2fbddd](https://github.com/touch-ty/world-of-zuul-1-template/commit/b2fbddd95709e184f6f21b56c8dad58a2d9c9307) | 复核源码、类图和启动步骤，完成报告初稿 | 65 |
+| 2026-12-20 | [4797112](https://github.com/touch-ty/world-of-zuul-1-template/commit/4797112de9b941a326c0b9335ff9f1dc88d43fe6) | 验证重名拾取、整批放下失败的提示和返回后重试 | 67 |
 
 ## 12 月 3 日 建立测试基线，改进命令分派
 
@@ -122,6 +124,17 @@
 
 三组输出在两种启动方式下逐行一致。对照模板 `9c68839` 和本次源码复核了[报告中的类图](../REPORT.md#当前结构与设计)。原始六个类保留在一张图里；扩充后按命令分派和游戏状态分图，补上 `Game` 对 `Command`、`CommandHandler` 的依赖，以及 `Player.TakeResult` 对应的四种拾取结果。三张图均通过 Mermaid 语法检查。
 
+## 12 月 20 日 在命令行验证两把同名钥匙
+
+前一天的报告里，`Player` 已经达到 100% 分支覆盖率，但 `Game` 里重名拾取和批量放下失败的两条提示还没有执行过。原因是校园地图的物品名称互不重复。直接往实验室里加一把钥匙会改变正常游戏的初始清单，也会影响原有试玩路线。
+
+我把创建校园地图和选择起点分开。正常启动仍然进入校门外，包内的构造方法允许传入其他起点。[GameTest](../test/cn/edu/whut/sept/zuul/GameTest.java) 用两个房间、两把同名钥匙和一本指南重放了两段命令：
+
+- 拾取铜钥匙后进入实验室，再次执行 `take key`，提示背包内已有同名物品。随后查看清单，钢钥匙仍在实验室，铜钥匙仍在背包。
+- 按指南、铜钥匙的顺序拾取，进入实验室执行 `drop all`。最后一件重名时，前面的指南也留在背包。回到起点后重试成功，两件物品按原顺序放下。
+
+本地用 JDK 17 构建后，重放了 README 两条路线、19 条示例命令和跨房间放下钥匙的路线。打包后的 JAR 与直接编译运行的输出逐行一致。[Windows 和 Ubuntu 构建](https://github.com/touch-ty/world-of-zuul-1-template/actions/runs/50566890761)各通过 67 项测试，两个任务保存的示例输出都与本地一致。
+
 ## 构建与覆盖率
 
 本地使用 Windows、Git 2.52.0 和 Oracle JDK 24.0.2，编译目标为 Java 17。12 月 10 日和 15 日的版本均完成 JAR 打包，并通过 Javadoc 的 `-Werror` 检查。
@@ -138,6 +151,8 @@
 | 12 月 17 日，`Player` | 100%（51/51） | 100%（28/28） |
 | 12 月 18 日，项目整体 | 97.93%（237/242） | 97.09%（100/103） |
 | 12 月 18 日，`Player` | 100%（51/51） | 100%（28/28） |
+| 12 月 20 日，项目整体 | 98.77%（241/244） | 99.03%（102/103） |
+| 12 月 20 日，`Player` | 100%（51/51） | 100%（28/28） |
 
 12 月 16 日从暂存区导出本次版本，在纯英文路径下运行 `mvn -o -B -ntp clean verify`。正式地图的物品名称都不同，重名拾取在玩家测试中使用自建房间验证，游戏中的重名提示尚未触发。
 

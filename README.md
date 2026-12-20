@@ -103,9 +103,9 @@ Campus pub ─── Main entrance ─── Lecture theater
 - [游戏入口](src/cn/edu/whut/sept/zuul/Main.java)启动命令循环。[Game](src/cn/edu/whut/sept/zuul/Game.java) 注册命令，[Room](src/cn/edu/whut/sept/zuul/Room.java) 管理出口和物品，[Player](src/cn/edu/whut/sept/zuul/Player.java) 保存位置、移动历史和背包。
 - 只运行[单元测试和交互测试](test/cn/edu/whut/sept/zuul)时，把构建命令中的 `clean verify` 换成 `test`。完整构建后，用浏览器打开 `target/site/jacoco/index.html` 查看行和分支覆盖率。
 - [GitHub Actions](https://github.com/touch-ty/world-of-zuul-1-template/actions/workflows/build.yml) 在 Windows 和 Ubuntu 上执行构建，检查覆盖率文件和 Javadoc，再把[示例命令](examples/demo-input.txt)输入打包后的游戏。每次运行的 Artifacts 中可下载测试报告、覆盖率报告和游戏输出。
-- [开发计划](docs/PLAN.md)列出了跨房间转移物品的验收步骤、负重边界和后续构建检查。
+- [12 月 20 日验收](https://github.com/touch-ty/world-of-zuul-1-template/actions/runs/50566890761)中，Windows 和 Ubuntu 各通过 67 项测试。两端的行覆盖率均为 98.77%，分支覆盖率均为 99.03%。[测试报告](REPORT.md#验证方法与结果)列出了各组测试的结果和四条试玩路线。
 
-要在本地重放这段示例，先完成打包，再执行以下命令。示例中会先出现超重提示，最后在校门外放下全部物品。此时房间总重为 6100 g，背包为空。
+要在本地重放示例，先完成打包，再执行以下命令。游戏会先提示打印机超重。回到校门外后，先放下钥匙，再放下背包里的其余物品。此时房间总重为 6100 g，背包为空。
 
 ```powershell
 # Windows PowerShell
